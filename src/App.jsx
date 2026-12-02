@@ -2216,12 +2216,7 @@ export default function App() {
         </motion.main>
       </AnimatePresence>
 
-      <footer className="wrap app-footer">
-        <span className="muted small">
-          ASRB ICAR CCE 2026 · Information Technology Prep Workspace · Saved locally in browser
-        </span>
-        <span className="muted small hide-sm">Shortcuts: Press 1–5 to switch tabs</span>
-      </footer>
+      
 
       <AnimatePresence>
         {toast && (
