@@ -1353,3 +1353,17 @@ select.field option {
     scroll-behavior: auto !important;
   }
 }
+
+/* Hide scrollbar across Chrome, Safari, Edge, and Firefox while keeping scroll active */
+html,
+body,
+* {
+  -ms-overflow-style: none;  /* IE and old Edge */
+  scrollbar-width: none;     /* Firefox */
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;             /* Chrome, Safari, Opera, Edge */
+}
