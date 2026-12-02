@@ -1,1334 +1,708 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import './App.css';
-
-import Dashboard from './Pages/Dashboard.jsx';
-import Subjects from './Pages/Subjects.jsx';
-import PYQs from './Pages/PYQs.jsx';
-import Revision from './Pages/Revision.jsx';
-import Priority from './Pages/Priority.jsx';
-import Plan from './Pages/StudyPlan.jsx';
-import Focus from './Pages/Focus.jsx';
-import Tests from './Pages/Tests.jsx';
-import Mistakes from './Pages/Mistakes.jsx';
-import Settings from './Pages/Settings.jsx';
-
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Icon,
-  KEY,
-  NAV,
-  NAMES,
-  SUBJECTS,
-  REVIEW_INTERVALS,
-  REV_ROUNDS,
-  blank,
-  clock,
-  dateAfter,
-  generatePlan,
-  load,
-  regenerateIfNeeded,
-  today,
-  track,
-  uid,
-  units,
-  usePageIn,
-  ymd
-} from './Pages/shared.jsx';
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  LineChart, Line, CartesianGrid, Cell,
+} from 'recharts';
+import './App.css';
+import {
+  STATUS_LIST, SYLLABUS_DATA, INITIAL_SPRINT_WEEKS, SAMPLE_MOCKS,
+  POMODORO_PRESETS, PRELIMS_TARGET_ISO, STORAGE_KEY,
+} from './data';
 
-function SearchIcon({ size = 17 }) {
+/* ───────── Palette: black · white · blue (same tokens as App.css; recharts needs raw values) ───────── */
+const THEME_KEY = `${STORAGE_KEY}_theme`;
+const kit = (theme) => {
+  const light = theme === 'light';
+  const fg = light ? '#000000' : '#FFFFFF';
+  const rgb = light ? '0,0,0' : '255,255,255';
+  const C = { blue: '#0059FF', fg, bg: light ? '#FFFFFF' : '#000000', line: `rgba(${rgb},.14)`, mute: `rgba(${rgb},.6)` };
+  return {
+    C,
+    AXIS: { tick: { fill: C.mute, fontSize: 11 }, stroke: C.line },
+    TIP: {
+      contentStyle: { background: C.bg, border: `1px solid ${C.line}`, borderRadius: 8, fontSize: 12 },
+      itemStyle: { color: fg }, labelStyle: { color: fg }, cursor: { fill: `rgba(${rgb},.05)` },
+    },
+  };
+};
+
+const TABS = [
+  { id: 'overview', label: 'Overview', icon: 'grid' },
+  { id: 'syllabus', label: 'Syllabus Tracker', icon: 'list' },
+  { id: 'mocks', label: 'Mock Test Lab', icon: 'chart' },
+  { id: 'planner', label: 'Study Planner', icon: 'cal' },
+];
+const FOCUS_TAGS = ['Stage 2: IT Mains', 'Stage 1: General Agriculture', 'Stage 1: Quant & English', 'Stage 1: General Knowledge'];
+const FACTS = [
+  { stage: 'prelims', head: 'Stage 1: Preliminary CBT', main: '100 Qs, 100 Marks, 60 Mins', sub: '+1 / −0.25. Qualifying only (1:15 shortlist)' },
+  { stage: 'mains', head: 'Stage 2: IT Mains CBT', main: '100 Qs, 300 Marks, 120 Mins', sub: '+3 / −1. 100% final merit' },
+  { stage: 'final', head: 'Final selection', main: 'No interview', sub: 'Document verification and medical fitness by ICAR' },
+];
+const PATTERN = [
+  ['Questions & marks', '100 MCQs, 100 Marks', '100 Subject MCQs, 300 Marks'],
+  ['Duration & medium', '60 Min, bilingual (except English)', '120 Min, bilingual (Hindi & English)'],
+  ['Marking scheme', '+1 correct / −0.25 wrong', '+3 correct / −1 wrong'],
+  ['Role in merit', 'Qualifying / screening (1:15)', '100% final merit, no interview'],
+  ['Min. qualifying marks', 'UR 30 · OBC/EWS 25 · SC/ST/PwBD 20', 'UR 90 · OBC/EWS 75 · SC/ST/PwBD 60'],
+];
+
+/* ───────── Helpers ───────── */
+const PATHS = {
+  grid: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  chart: 'M3 3v18h18M7 14l4-4 3 3 5-6',
+  cal: 'M8 2v4M16 2v4M3 6h18v15H3zM3 10h18',
+  download: 'M21 15v4H3v-4M7 10l5 5 5-5M12 15V3',
+  upload: 'M21 15v4H3v-4M17 8l-5-5-5 5M12 3v12',
+  search: 'M21 21l-4.3-4.3M11 3a8 8 0 100 16 8 8 0 000-16z',
+  down: 'M6 9l6 6 6-6',
+  play: 'M6 4l14 8-14 8z',
+  pause: 'M7 4v16M17 4v16',
+  reset: 'M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8M3 3v5h5',
+  plus: 'M12 5v14M5 12h14',
+  trash: 'M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15',
+  note: 'M6 2h9l5 5v15H6zM9 13h8M9 17h8',
+  check: 'M20 6L9 17l-5-5',
+  clock: 'M12 2a10 10 0 100 20 10 10 0 000-20zM12 6v6l4 2',
+  alert: 'M12 2a10 10 0 100 20 10 10 0 000-20zM12 8v4M12 16h.01',
+  sun: 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42',
+  moon: 'M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z',
+};
+const Icon = ({ n, size = 15 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={PATHS[n]} />
+  </svg>
+);
+const Progress = ({ pct }) => <div className="progress"><i style={{ width: `${pct}%` }} /></div>;
+
+const isDone = (s) => s === 'Revised' || s === 'Mastered';
+const pctOf = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+const clamp = (v) => Math.max(0, Math.min(100, Number(v) || 0));
+const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+const today = () => new Date().toISOString().slice(0, 10);
+
+const scoreMock = ({ mode, correct, wrong }) => {
+  const mains = mode === 'mains';
+  const attempted = correct + wrong;
+  const max = mains ? 300 : 100;
+  const net = mains ? correct * 3 - wrong : +(correct - wrong * 0.25).toFixed(2);
+  return {
+    attempted, left: Math.max(0, 100 - attempted), max, net,
+    pct: +Math.max(0, (net / max) * 100).toFixed(1),
+    acc: attempted ? +((correct / attempted) * 100).toFixed(1) : 0,
+  };
+};
+
+const normalize = (p = {}, mocks = []) => ({
+  statuses: p.statuses || {},
+  notes: p.notes || {},
+  mocks: Array.isArray(p.mocks) ? p.mocks : mocks,
+  sprintWeeks: Array.isArray(p.sprintWeeks) && p.sprintWeeks.length === INITIAL_SPRINT_WEEKS.length ? p.sprintWeeks : INITIAL_SPRINT_WEEKS,
+  pomodoroSessions: Number(p.pomodoroSessions) || 0,
+});
+const load = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return normalize(JSON.parse(raw), SAMPLE_MOCKS);
+  } catch { /* corrupted storage → defaults */ }
+  return normalize({}, SAMPLE_MOCKS);
+};
+
+const useCountdown = (iso) => {
+  const calc = () => {
+    const t = Math.max(0, new Date(iso) - Date.now());
+    return { d: Math.floor(t / 864e5), h: Math.floor(t / 36e5) % 24, m: Math.floor(t / 6e4) % 60, s: Math.floor(t / 1e3) % 60 };
+  };
+  const [v, setV] = useState(calc);
+  useEffect(() => {
+    const id = setInterval(() => setV(calc()), 1000);
+    return () => clearInterval(id);
+  }, [iso]); // eslint-disable-line react-hooks/exhaustive-deps
+  return v;
+};
+
+/* ───────── Header ───────── */
+function Header({ tab, setTab, onExport, onImport, theme, onTheme }) {
+  const c = useCountdown(PRELIMS_TARGET_ISO);
+  const fileRef = useRef(null);
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="10.8" cy="10.8" r="6.8" />
-      <path d="m16 16 4.5 4.5" />
-    </svg>
+    <header className="head">
+      <div className="wrap head__top">
+        <button className="brand" onClick={() => setTab('overview')}>
+          <span className="badge">ASRB ICAR CCE 2026</span>
+          <strong>T-3 &amp; T-4 Information Technology</strong>
+        </button>
+        <div className="row">
+          <div className="countdown num" title="Tentative Prelims CBT: February 2027">
+            <Icon n="clock" size={13} />
+            {[['d', c.d], ['h', c.h], ['m', c.m], ['s', c.s]].map(([u, v]) => (
+              <b key={u}>{String(v).padStart(2, '0')}{u}</b>
+            ))}
+          </div>
+          <button className="btn btn--sm" onClick={onTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>
+            <Icon n={theme === 'dark' ? 'sun' : 'moon'} size={13} /><span className="hide-sm">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+          </button>
+          <button className="btn btn--sm" onClick={onExport}>
+            <Icon n="download" size={13} /><span className="hide-sm">Export</span>
+          </button>
+          <button className="btn btn--sm" onClick={() => fileRef.current?.click()}>
+            <Icon n="upload" size={13} /><span className="hide-sm">Import</span>
+          </button>
+          <input ref={fileRef} type="file" accept="application/json" hidden
+            onChange={(e) => { onImport(e.target.files?.[0]); e.target.value = ''; }} />
+        </div>
+      </div>
+      <nav className="wrap tabs" aria-label="Sections">
+        {TABS.map((t) => (
+          <button key={t.id} className="tab" aria-current={tab === t.id} onClick={() => setTab(t.id)}>
+            <Icon n={t.icon} /><span>{t.label}</span>
+            {tab === t.id && <motion.i layoutId="tabLine" className="tab__line" transition={{ type: 'spring', stiffness: 450, damping: 35 }} />}
+          </button>
+        ))}
+      </nav>
+    </header>
   );
 }
 
-export default function App() {
-  const [state, setState] = useState(load);
+/* ───────── Pomodoro ───────── */
+function Pomodoro({ sessions, onFinish }) {
+  const [preset, setPreset] = useState(POMODORO_PRESETS[0]);
+  const [secs, setSecs] = useState(preset.mins * 60);
+  const [running, setRunning] = useState(false);
+  const [tag, setTag] = useState(FOCUS_TAGS[0]);
 
-  const [page, setPage] = useState(
-    () => window.location.hash.slice(1) || 'dashboard'
+  useEffect(() => {
+    if (!running) return undefined;
+    const id = setInterval(() => setSecs((s) => s - 1), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+
+  useEffect(() => {
+    if (running && secs <= 0) {
+      setRunning(false);
+      setSecs(preset.mins * 60);
+      onFinish(preset.id === 'sprint' || preset.id === 'deep', tag);
+    }
+  }, [secs, running, preset, tag, onFinish]);
+
+  const pick = (p) => { setRunning(false); setPreset(p); setSecs(p.mins * 60); };
+
+  return (
+    <div className="card pomo">
+      <div className="row between">
+        <h2>Focus timer</h2>
+        <span className="chip num">Sessions {sessions}</span>
+      </div>
+      <label className="muted" htmlFor="focus">Studying</label>
+      <select id="focus" className="field" value={tag} onChange={(e) => setTag(e.target.value)}>
+        {FOCUS_TAGS.map((t) => <option key={t}>{t}</option>)}
+      </select>
+      <div className="presets">
+        {POMODORO_PRESETS.map((p) => (
+          <button key={p.id} className="btn btn--sm" aria-pressed={preset.id === p.id} onClick={() => pick(p)}>{p.label}</button>
+        ))}
+      </div>
+      <div className="pomo__time" data-running={running}>
+        <strong className="num">{fmt(secs)}</strong>
+        <span className="muted">{running ? tag : 'Ready'}</span>
+      </div>
+      <div className="grid grid--2">
+        <button className="btn btn--blue" onClick={() => setRunning((r) => !r)}>
+          <Icon n={running ? 'pause' : 'play'} size={14} />{running ? 'Pause' : 'Start'}
+        </button>
+        <button className="btn" onClick={() => pick(preset)}><Icon n="reset" size={14} />Reset</button>
+      </div>
+    </div>
   );
+}
 
-  const [timer, setTimer] = useState({
-    mins: 25,
-    subject: '',
-    endAt: 0,
-    paused: 0
+/* ───────── Overview ───────── */
+function Overview({ state, setState, notify, setTab, theme }) {
+  const { C, AXIS, TIP } = kit(theme);
+  const rows = useMemo(() => SYLLABUS_DATA.map((u) => {
+    const d = u.topics.filter((t) => isDone(state.statuses[t.id])).length;
+    return { name: u.shortName, full: u.name, stage: u.stage, d, n: u.topics.length, pct: pctOf(d, u.topics.length) };
+  }), [state.statuses]);
+
+  const sum = (stage) => rows.filter((r) => !stage || r.stage === stage)
+    .reduce((a, r) => ({ d: a.d + r.d, n: a.n + r.n }), { d: 0, n: 0 });
+  const kpis = [['Overall mastery', null], ['Prelims (4 sections)', 'prelims'], ['IT Mains (10 units)', 'mains']]
+    .map(([label, stage]) => ({ label, stage, ...sum(stage) }));
+
+  const best = useMemo(() => {
+    const s = state.mocks.filter((m) => m.mode === 'mains').map((m) => scoreMock(m).net);
+    return s.length ? Math.max(...s) : null;
+  }, [state.mocks]);
+
+  const onFinish = useCallback((study, tag) => {
+    if (study) setState((s) => ({ ...s, pomodoroSessions: s.pomodoroSessions + 1 }));
+    notify(study ? `${tag} session logged.` : 'Break over. Start your next block.');
+  }, [setState, notify]);
+
+  return (
+    <div className="stack">
+      
+
+      <div className="grid grid--4">
+        {kpis.map((k) => (
+          <div key={k.label} className="card kpi" data-stage={k.stage}>
+            <span className="muted">{k.label}</span>
+            <div className="kpi__row">
+              <strong className="num big">{pctOf(k.d, k.n)}%</strong>
+              <span className="muted num">{k.d}/{k.n} topics</span>
+            </div>
+            <Progress pct={pctOf(k.d, k.n)} />
+          </div>
+        ))}
+        <div className="card kpi">
+          <span className="muted">Best IT Mains score</span>
+          <div className="kpi__row">
+            <strong className="num big">{best ?? '–'}<small>/300</small></strong>
+            <span className="muted num">{state.mocks.length} mocks</span>
+          </div>
+          <button className="link" onClick={() => setTab('mocks')}>Open Mock Test Lab</button>
+        </div>
+      </div>
+
+      <div className="split">
+        <section className="card">
+          <div className="row between wrap-row">
+            <div>
+              <h2>Mastery by module</h2>
+              <p className="muted">Topics marked Revised or Mastered</p>
+            </div>
+            <div className="legend muted">
+              <span><i className="dot" data-stage="prelims" />Prelims</span>
+              <span><i className="dot" data-stage="mains" />IT Mains</span>
+            </div>
+          </div>
+          <div className="chart chart--tall">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 24, left: 4, bottom: 4 }}>
+                <CartesianGrid stroke={C.line} strokeDasharray="3 3" horizontal={false} />
+                <XAxis type="number" domain={[0, 100]} unit="%" {...AXIS} />
+                <YAxis type="category" dataKey="name" width={124} {...AXIS} />
+                <Tooltip {...TIP} formatter={(v, _, p) => [`${v}% (${p.payload.d}/${p.payload.n} topics)`, p.payload.full]} />
+                <Bar dataKey="pct" barSize={14} radius={[0, 3, 3, 0]}>
+                  {rows.map((r) => <Cell key={r.name} fill={r.stage === 'mains' ? C.blue : C.fg} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+        <Pomodoro sessions={state.pomodoroSessions} onFinish={onFinish} />
+      </div>
+
+      <section className="card">
+        <div className="row between wrap-row">
+          <h2>Exam pattern and qualifying marks</h2>
+          <span className="muted">Registration 18 Nov to 17 Dec 2026. Corrections 18 to 20 Dec 2026. Portal: asrb.gov.in</span>
+        </div>
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Parameter</th><th>Stage 1: Prelims</th><th>Stage 2: IT Mains</th></tr></thead>
+            <tbody>
+              {PATTERN.map(([a, b, c]) => <tr key={a}><td className="muted">{a}</td><td>{b}</td><td>{c}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted foot">
+          <strong>Pay:</strong> T-3 Level 5 (₹29,200–₹92,300), T-4 Level 6 (₹35,400–₹1,12,400).{' '}
+          <strong>Tie-break:</strong> higher Prelims marks, then higher Quant marks, then older age.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+/* ───────── Syllabus ───────── */
+function Syllabus({ state, setState }) {
+  const [stage, setStage] = useState('all');
+  const [status, setStatus] = useState('all');
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(() => new Set(['pre-4', 'm-1']));
+  const [noteOpen, setNoteOpen] = useState(() => new Set());
+
+  const flip = (setter, id) => setter((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const statusOf = (id) => state.statuses[id] || STATUS_LIST[0];
+  const cycle = (id) => setState((s) => {
+    const cur = s.statuses[id] || STATUS_LIST[0];
+    return { ...s, statuses: { ...s.statuses, [id]: STATUS_LIST[(STATUS_LIST.indexOf(cur) + 1) % STATUS_LIST.length] } };
   });
+  const setNote = (id, v) => setState((s) => ({ ...s, notes: { ...s.notes, [id]: v } }));
 
-  const [now, setNow] = useState(() => Date.now());
-  const [toast, setToast] = useState('');
-
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [selectedSearchResult, setSelectedSearchResult] = useState(0);
-  const [subjectJump, setSubjectJump] = useState('');
-
-  const searchInputRef = useRef(null);
-  const searchWrapRef = useRef(null);
-  const pageRef = useRef(null);
-  const touchStartRef = useRef(null);
-
-  const active = NAV.some(([id]) => id === page)
-    ? page
-    : 'dashboard';
-
-  usePageIn(pageRef, active);
-
-  // Persist existing study progress.
-  useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(state));
-    } catch {
-      // Storage may be full or unavailable.
-    }
-  }, [state]);
-
-  // Apply the existing light/dark theme.
-  useEffect(() => {
-    document.documentElement.dataset.theme = state.dark
-      ? 'dark'
-      : 'light';
-  }, [state.dark]);
-
-  // Regenerate daily study tasks when required.
-  useEffect(() => {
-    regenerateIfNeeded(setState);
-  }, []);
-
-  // Handle browser hash navigation.
-  useEffect(() => {
-    const onHash = () => {
-      const nextPage = window.location.hash.slice(1) || 'dashboard';
-
-      setPage(nextPage);
-    };
-
-    const intervalId = setInterval(() => {
-      regenerateIfNeeded(setState);
-    }, 60000);
-
-    window.addEventListener('hashchange', onHash);
-
-    return () => {
-      window.removeEventListener('hashchange', onHash);
-      clearInterval(intervalId);
-    };
-  }, []);
-
-  const go = useCallback((id) => {
-    window.location.hash = id;
-    setPage(id);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
-  // Search pages, subjects and individual syllabus topics.
-  const searchResults = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-
-    const pageIcons = {
-      dashboard: 'chart',
-      subjects: 'book',
-      pyqs: 'check',
-      revision: 'rotate',
-      priority: 'flag',
-      plan: 'star',
-      focus: 'timer',
-      tests: 'chart',
-      mistakes: 'alert',
-      settings: 'note'
-    };
-
-    const pageDescriptions = {
-      dashboard: 'Progress overview and next steps',
-      subjects: 'Syllabus topics, learning progress and weak areas',
-      pyqs: 'Previous-year question tracking',
-      revision: 'Topics scheduled for revision',
-      priority: 'High-impact subjects and priorities',
-      plan: 'Today’s study tasks',
-      focus: 'Pomodoro timer and focus sessions',
-      tests: 'Mock-test scores and performance',
-      mistakes: 'Mistake notebook and patterns',
-      settings: 'Targets, backups and preferences'
-    };
-
-    const pageItems = NAV.map(([id, label], order) => ({
-      id: `page-${id}`,
-      kind: 'Page',
-      label,
-      description: pageDescriptions[id] || `Open ${label}`,
-      icon: pageIcons[id] || 'note',
-      action: {
-        type: 'page',
-        page: id
-      },
-      haystack: `${label} ${id}`,
-      order
-    }));
-
-    const subjectItems = NAMES.map((name, order) => {
-      const done = (
-        state.subjects[name]?.learn || []
-      ).filter(Boolean).length;
-
-      const total = SUBJECTS[name].topics.length;
-
-      return {
-        id: `subject-${name}`,
-        kind: 'Subject',
-        label: name,
-        description: `${done}/${total} topics learned · open in Subjects`,
-        icon: 'book',
-        action: {
-          type: 'subject',
-          query: name
-        },
-        haystack: `${name} ${SUBJECTS[name].short}`,
-        order
-      };
-    });
-
-    const topicItems = NAMES.flatMap((name) =>
-      SUBJECTS[name].topics.map((topic, order) => ({
-        id: `topic-${name}-${order}`,
-        kind: 'Topic',
-        label: topic,
-        description: name,
-        icon: 'note',
-        action: {
-          type: 'topic',
-          query: topic
-        },
-        haystack: `${topic} ${name}`,
-        order
+  const units = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return SYLLABUS_DATA.filter((u) => stage === 'all' || u.stage === stage)
+      .map((u) => ({
+        ...u,
+        shown: u.topics.filter((t) =>
+          (status === 'all' || (state.statuses[t.id] || STATUS_LIST[0]) === status) &&
+          (!needle || t.title.toLowerCase().includes(needle) || u.name.toLowerCase().includes(needle))),
       }))
-    );
+      .filter((u) => u.shown.length);
+  }, [stage, status, q, state.statuses]);
 
-    // Show ALL 10 pages when search is empty.
-    if (!query) {
-      return pageItems;
-    }
+  const filtering = q.trim() !== '' || status !== 'all';
 
-    const kindRank = {
-      Page: 0,
-      Subject: 1,
-      Topic: 2
-    };
+  return (
+    <div className="stack">
+      <div className="row between wrap-row">
+        <div>
+          <p className="muted">Official ASRB ICAR CCE 2026 syllabus</p>
+          <h1>Syllabus tracker</h1>
+        </div>
+        <div className="row">
+          <button className="btn btn--sm" onClick={() => setOpen(new Set(SYLLABUS_DATA.map((u) => u.id)))}>Expand all</button>
+          <button className="btn btn--sm" onClick={() => setOpen(new Set())}>Collapse all</button>
+        </div>
+      </div>
 
-    return [...pageItems, ...subjectItems, ...topicItems]
-      .filter((item) =>
-        `${item.label} ${item.description} ${item.haystack}`
-          .toLowerCase()
-          .includes(query)
-      )
-      .sort((a, b) => {
-        const aLabel = a.label.toLowerCase();
-        const bLabel = b.label.toLowerCase();
+      <div className="card stack stack--tight">
+        <div className="row wrap-row">
+          {[['all', 'All modules (14)'], ['prelims', 'Stage 1: Prelims'], ['mains', 'Stage 2: IT Mains']].map(([id, label]) => (
+            <button key={id} className="btn btn--sm" aria-pressed={stage === id} onClick={() => setStage(id)}>{label}</button>
+          ))}
+        </div>
+        <div className="toolbar">
+          <label className="search">
+            <Icon n="search" size={14} />
+            <input type="search" className="field" value={q} onChange={(e) => setQ(e.target.value)}
+              placeholder="Search a topic, e.g. Banker's Algorithm, BCNF, Seeds Act" aria-label="Search topics" />
+          </label>
+          <div className="row wrap-row">
+            {['all', ...STATUS_LIST].map((s) => (
+              <button key={s} className="btn btn--sm" aria-pressed={status === s} onClick={() => setStatus(s)}>{s === 'all' ? 'All' : s}</button>
+            ))}
+          </div>
+        </div>
+      </div>
 
-        const aExact = aLabel === query ? 0 : 1;
-        const bExact = bLabel === query ? 0 : 1;
+      {units.length === 0 && <div className="card empty">No topics match. Clear the search or status filter.</div>}
 
-        if (aExact !== bExact) {
-          return aExact - bExact;
-        }
-
-        const aStarts = aLabel.startsWith(query) ? 0 : 1;
-        const bStarts = bLabel.startsWith(query) ? 0 : 1;
-
-        if (aStarts !== bStarts) {
-          return aStarts - bStarts;
-        }
-
+      {units.map((u) => {
+        const isOpen = open.has(u.id) || filtering;
+        const d = u.topics.filter((t) => isDone(statusOf(t.id))).length;
         return (
-          kindRank[a.kind] - kindRank[b.kind] ||
-          a.order - b.order
+          <section key={u.id} className="card unit" data-stage={u.stage}>
+            <button className="unit__head" aria-expanded={isOpen} onClick={() => flip(setOpen, u.id)}>
+              <span className="chip">{u.code}</span>
+              <strong>{u.name}</strong>
+              <span className="muted num">{d}/{u.topics.length}</span>
+              <span className="hide-sm unit__bar"><Progress pct={pctOf(d, u.topics.length)} /></span>
+              <span className="chev" data-open={isOpen}><Icon n="down" size={16} /></span>
+            </button>
+            <AnimatePresence initial={false}>
+              {isOpen && (
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.16 }} className="unit__body">
+                  {u.shown.map((t) => {
+                    const st = statusOf(t.id);
+                    const note = state.notes[t.id] || '';
+                    return (
+                      <div key={t.id} className="topic">
+                        <div className="topic__row">
+                          <span className="topic__title" data-status={st}>{t.title}</span>
+                          <div className="row">
+                            <button className="status" data-status={st} onClick={() => cycle(t.id)} title="Click to change status">{st}</button>
+                            <button className="btn btn--sm" aria-pressed={noteOpen.has(t.id)} data-has={note.trim() !== ''}
+                              onClick={() => flip(setNoteOpen, t.id)}>
+                              <Icon n="note" size={12} />{note.trim() ? 'Note' : 'Add note'}
+                            </button>
+                          </div>
+                        </div>
+                        {noteOpen.has(t.id) && (
+                          <textarea className="field" rows={3} value={note} onChange={(e) => setNote(t.id, e.target.value)}
+                            placeholder="Revision notes, formulas, resource links" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </section>
         );
-      })
-      .slice(0, 12);
-  }, [searchQuery, state.subjects]);
-
-  // Navigate to the selected search result.
-  const chooseSearchResult = useCallback(
-    (item) => {
-      setSearchOpen(false);
-      setSearchQuery('');
-      setSelectedSearchResult(0);
-
-      if (item.action.type === 'page') {
-        setSubjectJump('');
-        go(item.action.page);
-        return;
-      }
-
-      setSubjectJump(item.action.query);
-      go('subjects');
-    },
-    [go]
+      })}
+    </div>
   );
+}
 
-  // Close the suggestions when clicking outside the search area.
-  useEffect(() => {
-    const onPointerDown = (event) => {
-      if (!searchWrapRef.current?.contains(event.target)) {
-        setSearchOpen(false);
-      }
-    };
+/* ───────── Mock lab ───────── */
+const blankMock = (mode) => ({ mode, title: '', date: today(), correct: 0, wrong: 0, time: mode === 'mains' ? 110 : 55, notes: '' });
 
-    document.addEventListener('pointerdown', onPointerDown);
+function Mocks({ state, setState, notify, theme }) {
+  const { C, AXIS, TIP } = kit(theme);
+  const [f, setF] = useState(() => blankMock('mains'));
+  const [err, setErr] = useState('');
+  const [hist, setHist] = useState('all');
+  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
 
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, []);
+  const mains = f.mode === 'mains';
+  const maxTime = mains ? 120 : 60;
+  const live = scoreMock({ mode: f.mode, correct: clamp(f.correct), wrong: clamp(f.wrong) });
 
-  // Search shortcuts: Ctrl/Cmd + K, / and Escape.
-  useEffect(() => {
-    const onShortcut = (event) => {
-      const target = event.target;
+  const scored = useMemo(() => state.mocks.map((m) => ({ ...m, ...scoreMock(m) })), [state.mocks]);
+  const shown = hist === 'all' ? scored : scored.filter((m) => m.mode === hist);
 
-      const typing =
-        /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) ||
-        target.isContentEditable;
-
-      if (
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'k'
-      ) {
-        event.preventDefault();
-        setSearchOpen(true);
-        searchInputRef.current?.focus();
-        return;
-      }
-
-      if (
-        !typing &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey &&
-        event.key === '/'
-      ) {
-        event.preventDefault();
-        setSearchOpen(true);
-        searchInputRef.current?.focus();
-      } else if (event.key === 'Escape') {
-        setSearchOpen(false);
-      }
-    };
-
-    window.addEventListener('keydown', onShortcut);
-
-    return () => {
-      window.removeEventListener('keydown', onShortcut);
-    };
-  }, []);
-
-  // Touch swipe navigation for smaller screens.
-  const handleTouchStart = (event) => {
-    if (
-      !window.matchMedia('(max-width: 860px)').matches ||
-      event.touches.length !== 1
-    ) {
-      touchStartRef.current = null;
-      return;
-    }
-
-    const target = event.target;
-
-    if (
-      target.closest(
-        'input, textarea, select, button, a, [contenteditable="true"], [data-no-page-swipe]'
-      )
-    ) {
-      touchStartRef.current = null;
-      return;
-    }
-
-    let element = target;
-
-    while (element && element !== pageRef.current) {
-      if (element instanceof HTMLElement) {
-        const { overflowX } = window.getComputedStyle(element);
-
-        if (
-          (overflowX === 'auto' || overflowX === 'scroll') &&
-          element.scrollWidth > element.clientWidth
-        ) {
-          touchStartRef.current = null;
-          return;
-        }
-      }
-
-      element = element.parentElement;
-    }
-
-    touchStartRef.current = {
-      x: event.touches[0].clientX,
-      y: event.touches[0].clientY
-    };
+  const submit = (e) => {
+    e.preventDefault();
+    const time = Number(f.time) || 0;
+    if (!f.title.trim()) return setErr('Enter a test name or source.');
+    if (live.attempted < 1 || live.attempted > 100) return setErr('Correct + wrong must be between 1 and 100.');
+    if (time < 1 || time > maxTime) return setErr(`Time taken must be between 1 and ${maxTime} minutes.`);
+    setErr('');
+    const mock = { id: `mock-${Date.now()}`, mode: f.mode, title: f.title.trim(), date: f.date,
+      correct: clamp(f.correct), wrong: clamp(f.wrong), timeTaken: time, notes: f.notes.trim() };
+    setState((s) => ({ ...s, mocks: [...s.mocks, mock] }));
+    setF((p) => ({ ...blankMock(p.mode), date: p.date }));
+    notify(`Mock saved: ${live.net}/${live.max}`);
   };
+  const remove = (id) => { setState((s) => ({ ...s, mocks: s.mocks.filter((m) => m.id !== id) })); notify('Mock deleted.'); };
 
-  const handleTouchEnd = (event) => {
-    const start = touchStartRef.current;
-    touchStartRef.current = null;
+  return (
+    <div className="stack">
+      <div>
+        <p className="muted">Negative marking calculator for both stages</p>
+        <h1>Mock test lab</h1>
+      </div>
+      <div className="split split--form">
+        <form className="card stack stack--tight" onSubmit={submit}>
+          <div className="grid grid--2">
+            {[['prelims', 'Stage 1: Prelims', '100 Qs, 100M, +1/−0.25'], ['mains', 'Stage 2: IT Mains', '100 Qs, 300M, +3/−1']].map(([id, a, b]) => (
+              <button type="button" key={id} className="mode" data-stage={id} aria-pressed={f.mode === id}
+                onClick={() => { setF(blankMock(id)); setErr(''); }}>
+                <strong>{a}</strong><span className="muted">{b}</span>
+              </button>
+            ))}
+          </div>
+          <label>Test name or source
+            <input className="field" value={f.title} onChange={set('title')} placeholder={mains ? 'IT Mains full mock 2' : 'Prelims mock 2'} />
+          </label>
+          <div className="grid grid--2">
+            <label>Date<input type="date" className="field num" value={f.date} onChange={set('date')} /></label>
+            <label>Time taken (max {maxTime} min)
+              <input type="number" min={1} max={maxTime} className="field num" value={f.time} onChange={set('time')} />
+            </label>
+          </div>
+          <div className="grid grid--3">
+            <label>Correct<input type="number" min={0} max={100} className="field num" value={f.correct} onChange={set('correct')} /></label>
+            <label>Wrong<input type="number" min={0} max={100} className="field num" value={f.wrong} onChange={set('wrong')} /></label>
+            <label>Unattempted<output className="field num">{live.left}</output></label>
+          </div>
+          <label>Weak areas
+            <textarea className="field" rows={2} value={f.notes} onChange={set('notes')} placeholder="Topics missed, penalty mistakes" />
+          </label>
 
-    if (!start || event.changedTouches.length !== 1) {
-      return;
-    }
+          <div className="preview">
+            <div><span className="muted">Net score</span><strong className="num">{live.net}/{live.max}</strong></div>
+            <div><span className="muted">Score</span><strong className="num">{live.pct}%</strong></div>
+            <div><span className="muted">Accuracy</span><strong className="num">{live.acc}%</strong></div>
+            <div className="preview__cut row wrap-row">
+              <span className="muted">Cutoff</span>
+              {[['UR 30%', 30], ['OBC/EWS 25%', 25], ['SC/ST 20%', 20]].map(([l, v]) => (
+                <span key={l} className="chip" data-pass={live.pct >= v}>{l} {live.pct >= v ? 'pass' : 'below'}</span>
+              ))}
+            </div>
+          </div>
 
-    const touch = event.changedTouches[0];
-    const deltaX = touch.clientX - start.x;
-    const deltaY = touch.clientY - start.y;
+          {err && <p className="err" role="alert"><Icon n="alert" size={14} />{err}</p>}
+          <button type="submit" className="btn btn--blue"><Icon n="plus" size={14} />Log mock attempt</button>
+        </form>
 
-    if (
-      Math.abs(deltaX) < 50 ||
-      Math.abs(deltaX) < Math.abs(deltaY) * 1.2
-    ) {
-      return;
-    }
+        <div className="stack">
+          <section className="card">
+            <div className="row between wrap-row">
+              <div>
+                <h2>Score and accuracy trend</h2>
+                <p className="muted">Blue line: score %. Plain line: accuracy %.</p>
+              </div>
+              <div className="row">
+                {['all', 'prelims', 'mains'].map((x) => (
+                  <button key={x} className="btn btn--sm" aria-pressed={hist === x} onClick={() => setHist(x)}>{x[0].toUpperCase() + x.slice(1)}</button>
+                ))}
+              </div>
+            </div>
+            {shown.length === 0 ? <div className="empty">No attempts for this filter. Log your first mock.</div> : (
+              <div className="chart">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={shown.map((m, i) => ({ ...m, label: `#${i + 1}` }))} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+                    <CartesianGrid stroke={C.line} strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="label" {...AXIS} />
+                    <YAxis domain={[0, 100]} unit="%" {...AXIS} />
+                    <Tooltip {...TIP} />
+                    <Line type="monotone" dataKey="pct" name="Score %" stroke={C.blue} strokeWidth={2.5} dot={{ r: 4, fill: C.blue, stroke: C.fg }} />
+                    <Line type="monotone" dataKey="acc" name="Accuracy %" stroke={C.fg} strokeWidth={2} dot={{ r: 3, fill: C.fg }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </section>
 
-    const pageIndex = NAV.findIndex(([id]) => id === active);
-    const nextPage = NAV[pageIndex + (deltaX < 0 ? 1 : -1)];
-
-    if (nextPage) {
-      go(nextPage[0]);
-    }
-  };
-
-  // ---------------- Focus timer ----------------
-
-  const running = timer.endAt > 0;
-  const idle = !running && !timer.paused;
-
-  const secsLeft = running
-    ? Math.max(0, Math.ceil((timer.endAt - now) / 1000))
-    : timer.paused || timer.mins * 60;
-
-  const addFocus = useCallback((min, subject) => {
-    setState((s) => {
-      if (min < 1) {
-        return s;
-      }
-
-      const date = today();
-
-      return {
-        ...s,
-        focus: {
-          ...s.focus,
-          [date]: (s.focus[date] || 0) + min
-        },
-        focusBy: subject
-          ? {
-              ...s.focusBy,
-              [subject]: (s.focusBy[subject] || 0) + min
-            }
-          : s.focusBy
-      };
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!running) {
-      return undefined;
-    }
-
-    let completed = false;
-
-    const intervalId = setInterval(() => {
-      const currentTime = Date.now();
-      setNow(currentTime);
-
-      if (completed || currentTime < timer.endAt) {
-        return;
-      }
-
-      completed = true;
-
-      addFocus(timer.mins, timer.subject);
-
-      setTimer((current) => ({
-        ...current,
-        endAt: 0,
-        paused: 0
-      }));
-
-      setToast(`Session complete · ${timer.mins} min logged`);
-      navigator.vibrate?.(300);
-    }, 250);
-
-    return () => clearInterval(intervalId);
-  }, [
-    running,
-    timer.endAt,
-    timer.mins,
-    timer.subject,
-    addFocus
-  ]);
-
-  useEffect(() => {
-    document.title = running
-      ? `${clock(secsLeft)} · Focus`
-      : 'GATE CSE tracker';
-  }, [running, secsLeft]);
-
-  useEffect(() => {
-    if (!toast) {
-      return undefined;
-    }
-
-    const timeoutId = setTimeout(() => setToast(''), 4000);
-
-    return () => clearTimeout(timeoutId);
-  }, [toast]);
-
-  const start = () => {
-    const startedAt = Date.now();
-    setNow(startedAt);
-
-    setTimer((current) => ({
-      ...current,
-      endAt:
-        startedAt +
-        (current.paused || current.mins * 60) * 1000,
-      paused: 0
-    }));
-  };
-
-  const beginSprint = useCallback(
-    (subject) => {
-      if (!idle) {
-        go('focus');
-        return;
-      }
-
-      const startedAt = Date.now();
-      setNow(startedAt);
-
-      setTimer((current) => ({
-        ...current,
-        mins: 25,
-        subject,
-        endAt: startedAt + 25 * 60 * 1000,
-        paused: 0
-      }));
-
-      go('focus');
-    },
-    [go, idle]
+          <section className="card">
+            <h2>Logged mocks</h2>
+            {shown.length === 0 ? <p className="muted">Nothing logged yet.</p> : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th>Mock</th><th>Stage</th><th className="r">Net</th><th className="r">Acc</th><th className="r">Time</th><th className="r"><span className="sr">Delete</span></th></tr></thead>
+                  <tbody>
+                    {shown.map((m) => (
+                      <tr key={m.id}>
+                        <td><strong>{m.title}</strong><div className="muted small">{m.date}{m.notes ? `. ${m.notes}` : ''}</div></td>
+                        <td><span className="chip" data-stage={m.mode}>{m.mode === 'mains' ? 'Mains' : 'Prelims'}</span></td>
+                        <td className="r num"><strong>{m.net}/{m.max}</strong></td>
+                        <td className="r num muted">{m.acc}%</td>
+                        <td className="r num muted">{m.timeTaken}m</td>
+                        <td className="r"><button className="btn btn--icon" onClick={() => remove(m.id)} aria-label={`Delete ${m.title}`}><Icon n="trash" size={13} /></button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
   );
+}
 
-  const pause = useCallback(
-    () =>
-      setTimer((current) => ({
-        ...current,
-        endAt: 0,
-        paused: Math.max(
-          1,
-          Math.ceil((current.endAt - Date.now()) / 1000)
-        )
-      })),
-    []
-  );
-
-  // Number-key navigation and theme shortcut.
-  useEffect(() => {
-    const onKey = (event) => {
-      if (
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) ||
-        event.target.isContentEditable
-      ) {
-        return;
-      }
-
-      const number = Number(event.key);
-
-      if (number >= 1 && number <= NAV.length) {
-        go(NAV[number - 1][0]);
-      } else if (event.key.toLowerCase() === 't') {
-        setState((current) => ({
-          ...current,
-          dark: !current.dark
-        }));
-      } else if (event.key === 'Escape' && running) {
-        pause();
-      }
-    };
-
-    window.addEventListener('keydown', onKey);
-
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [go, pause, running]);
-
-  const stop = () => {
-    const mins = Math.floor(
-      (timer.mins * 60 - secsLeft) / 60
-    );
-
-    if (mins >= 1) {
-      addFocus(mins, timer.subject);
-      setToast(`${mins} min logged`);
-    }
-
-    setTimer((current) => ({
-      ...current,
-      endAt: 0,
-      paused: 0
-    }));
-  };
-
-  const setMins = (mins) => {
-    if (idle) {
-      setTimer((current) => ({
-        ...current,
-        mins
-      }));
-    }
-  };
-
-  const setSubject = (subject) => {
-    setTimer((current) => ({
-      ...current,
-      subject
-    }));
-  };
-
-  // ---------------- Tracker actions ----------------
-
-  const edit = useCallback((name, update) => {
-    setState((current) => {
-      const nextData = update(current.subjects[name]);
-
-      return track(
-        {
-          ...current,
-          subjects: {
-            ...current.subjects,
-            [name]: nextData
-          }
-        },
-        units(nextData) - units(current.subjects[name])
-      );
-    });
-  }, []);
-
-  const flip = useCallback(
-    (key) => (name, index) =>
-      edit(name, (data) => ({
-        ...data,
-        [key]: data[key].map((value, i) =>
-          i === index ? !value : value
-        )
-      })),
-    [edit]
-  );
-
-  const toggleLearn = useCallback(
-    (name, index) =>
-      edit(name, (data) => {
-        const learned = !data.learn[index];
-
-        return {
-          ...data,
-          learn: data.learn.map((value, i) =>
-            i === index ? learned : value
-          ),
-          reviewSchedule: data.reviewSchedule.map(
-            (schedule, i) =>
-              i === index
-                ? learned
-                  ? {
-                      due: dateAfter(today(), REVIEW_INTERVALS[0]),
-                      interval: 0,
-                      lastReviewed: ''
-                    }
-                  : null
-                : schedule
-          )
-        };
-      }),
-    [edit]
-  );
-
-  const togglePYQ = useMemo(() => flip('pyq'), [flip]);
-  const toggleWeak = useMemo(() => flip('weak'), [flip]);
-
-  const bulkLearn = useCallback(
-    (name, value) =>
-      edit(name, (data) => ({
-        ...data,
-        learn: data.learn.map(() => value),
-        reviewSchedule: data.reviewSchedule.map((schedule) =>
-          value
-            ? schedule || {
-                due: dateAfter(today(), REVIEW_INTERVALS[0]),
-                interval: 0,
-                lastReviewed: ''
-              }
-            : null
-        )
-      })),
-    [edit]
-  );
-
-  const bulkPYQ = useCallback(
-    (name, value) =>
-      edit(name, (data) => ({
-        ...data,
-        pyq: data.pyq.map(() => value)
-      })),
-    [edit]
-  );
-
-  const completeReview = useCallback(
-    (name, index) =>
-      setState((current) => {
-        const data = current.subjects[name];
-        const schedule = data.reviewSchedule[index];
-
-        if (
-          !data.learn[index] ||
-          schedule?.lastReviewed === today()
-        ) {
-          return current;
-        }
-
-        const interval = Math.min(
-          (schedule?.interval || 0) + 1,
-          REVIEW_INTERVALS.length - 1
-        );
-
-        const nextData = {
-          ...data,
-          rev: data.rev.map((value, i) =>
-            i === index ? REV_ROUNDS : value
-          ),
-          reviewSchedule: data.reviewSchedule.map(
-            (value, i) =>
-              i === index
-                ? {
-                    due: dateAfter(today(), REVIEW_INTERVALS[interval]),
-                    interval,
-                    lastReviewed: today()
-                  }
-                : value
-          )
-        };
-
-        return track(
-          {
-            ...current,
-            subjects: {
-              ...current.subjects,
-              [name]: nextData
-            }
-          },
-          units(nextData) - units(data)
-        );
-      }),
-    []
-  );
-
-  const bulkRev = useCallback(
-    (name, value) =>
-      edit(name, (data) => ({
-        ...data,
-        rev: data.rev.map(() =>
-          value ? REV_ROUNDS : 0
-        )
-      })),
-    [edit]
-  );
-
-  const addTask = useCallback(
-    (name, index, kind, label) =>
-      setState((current) => {
-        const alreadyExists = current.tasks.some(
-          (task) =>
-            task.name === name &&
-            task.i === index &&
-            task.kind === kind &&
-            !task.done
-        );
-
-        if (alreadyExists) {
-          return current;
-        }
-
-        return {
-          ...current,
-          tasks: [
-            ...current.tasks,
-            {
-              id: uid(),
-              name,
-              i: index,
-              kind,
-              label,
-              done: false
-            }
-          ]
-        };
-      }),
-    []
-  );
-
-  const toggleTask = useCallback(
-    (id) =>
-      setState((current) => {
-        const task = current.tasks.find(
-          (item) => item.id === id
-        );
-
-        if (!task) {
-          return current;
-        }
-
-        const doneNow = !task.done;
-        const data = current.subjects[task.name];
-        const nextData = { ...data };
-
-        if (task.kind === 'learn') {
-          nextData.learn = data.learn.map((value, i) =>
-            i === task.i ? doneNow : value
-          );
-        }
-
-        if (task.kind === 'pyq') {
-          nextData.pyq = data.pyq.map((value, i) =>
-            i === task.i ? doneNow : value
-          );
-        }
-
-        if (task.kind === 'rev1') {
-          nextData.rev = data.rev.map((value, i) =>
-            i === task.i
-              ? doneNow
-                ? REV_ROUNDS
-                : 0
-              : value
-          );
-        }
-
-        const delta =
-          units(nextData) - units(data);
-
-        return track(
-          {
-            ...current,
-            tasks: current.tasks.map((item) =>
-              item.id === id
-                ? { ...item, done: doneNow }
-                : item
-            ),
-            subjects: {
-              ...current.subjects,
-              [task.name]: nextData
-            }
-          },
-          delta
-        );
-      }),
-    []
-  );
-
-  const regeneratePlan = useCallback(
-    () =>
-      setState((current) => ({
-        ...current,
-        planDate: today(),
-        tasks: generatePlan(current)
-      })),
-    []
-  );
-
-  const addMock = useCallback(
-    (mock) =>
-      setState((current) =>
-        track(
-          {
-            ...current,
-            mocks: [...current.mocks, mock]
-          },
-          1
-        )
-      ),
-    []
-  );
-
-  const deleteMock = useCallback(
-    (id) =>
-      setState((current) => ({
-        ...current,
-        mocks: current.mocks.filter(
-          (mock) => mock.id !== id
-        )
-      })),
-    []
-  );
-
-  const saveNote = useCallback((key, text) => {
-    setState((current) => ({
-      ...current,
-      notes: {
-        ...current.notes,
-        [key]: text
-      }
-    }));
-  }, []);
-
-  const addMistake = useCallback((mistake) => {
-    setState((current) => ({
-      ...current,
-      mistakes: [
-        ...(current.mistakes || []),
-        mistake
-      ]
-    }));
-  }, []);
-
-  const deleteMistake = useCallback((id) => {
-    setState((current) => ({
-      ...current,
-      mistakes: (current.mistakes || []).filter(
-        (mistake) => mistake.id !== id
-      )
-    }));
-  }, []);
-
-  const reset = useCallback(() => {
-    if (window.confirm('Reset every GATE tracker item?')) {
-      setState((current) => ({
-        ...blank(),
-        dark: current.dark,
-        name: current.name
-      }));
-    }
-  }, []);
-
-  const setName = useCallback(
-    (name) =>
-      setState((current) => ({
-        ...current,
-        name
-      })),
-    []
-  );
-
-  const currentDate = today();
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-
-  const streak =
-    state.lastActive === currentDate ||
-    state.lastActive === ymd(yesterday)
-      ? state.streak
-      : 0;
-
-  // ---------------- Existing pages ----------------
-
-  const pages = {
-    dashboard: (
-      <Dashboard
-        state={state}
-        go={go}
-        toggleLearn={toggleLearn}
-        streak={streak}
-        setName={setName}
-        beginSprint={beginSprint}
-        focusBusy={!idle}
-      />
-    ),
-
-    subjects: (
-      <Subjects
-        key={subjectJump}
-        initialQuery={subjectJump}
-        state={state}
-        toggleLearn={toggleLearn}
-        toggleWeak={toggleWeak}
-        bulkLearn={bulkLearn}
-        saveNote={saveNote}
-      />
-    ),
-
-    pyqs: (
-      <PYQs
-        state={state}
-        togglePYQ={togglePYQ}
-        bulkPYQ={bulkPYQ}
-      />
-    ),
-
-    revision: (
-      <Revision
-        state={state}
-        completeReview={completeReview}
-        bulkRev={bulkRev}
-      />
-    ),
-
-    priority: (
-      <Priority
-        state={state}
-        addTask={addTask}
-      />
-    ),
-
-    plan: (
-      <Plan
-        state={state}
-        toggleTask={toggleTask}
-        regenerate={regeneratePlan}
-      />
-    ),
-
-    focus: (
-      <Focus
-        state={state}
-        timer={timer}
-        secsLeft={secsLeft}
-        running={running}
-        setMins={setMins}
-        setSubject={setSubject}
-        start={start}
-        pause={pause}
-        stop={stop}
-      />
-    ),
-
-    tests: (
-      <Tests
-        state={state}
-        addMock={addMock}
-        deleteMock={deleteMock}
-      />
-    ),
-
-    mistakes: (
-      <Mistakes
-        state={state}
-        addMistake={addMistake}
-        deleteMistake={deleteMistake}
-      />
-    ),
-
-    settings: (
-      <Settings
-        state={state}
-        setState={setState}
-        reset={reset}
-      />
-    )
+/* ───────── Planner ───────── */
+function Planner({ state, setState, notify }) {
+  const [drafts, setDrafts] = useState({});
+  const patch = (wid, fn) => setState((s) => ({
+    ...s, sprintWeeks: s.sprintWeeks.map((w) => (w.id === wid ? { ...w, tasks: fn(w.tasks) } : w)),
+  }));
+  const draft = (wid, k, v) => setDrafts((p) => ({ ...p, [wid]: { ...p[wid], [k]: v } }));
+  const add = (wid) => {
+    const d = drafts[wid] || {};
+    const text = (d.text || '').trim();
+    if (!text) return;
+    patch(wid, (t) => [...t, { id: `${wid}-${Date.now()}`, stage: d.stage || 'mains', text, done: false }]);
+    setDrafts((p) => ({ ...p, [wid]: {} }));
+    notify('Task added.');
   };
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <div className="topbar-in">
-          {/* Original top navigation remains unchanged. */}
-          <nav
-            className="topnav"
-            aria-label="Main navigation"
-          >
-            {NAV.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={`nav-item ${
-                  active === id ? 'active' : ''
-                }`}
-                aria-current={
-                  active === id ? 'page' : undefined
-                }
-                onClick={() => {
-                  setSearchOpen(false);
-
-                  if (id === 'subjects') {
-                    setSubjectJump('');
-                  }
-
-                  go(id);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
-
-          {/* Direct search in the existing header. */}
-          <div
-            className={`header-search-wrap ${
-              searchOpen ? 'is-open' : ''
-            }`}
-            ref={searchWrapRef}
-          >
-            <div className="header-search-box">
-              <SearchIcon size={17} />
-
-              <input
-                ref={searchInputRef}
-                className="header-search-input"
-                type="text"
-                value={searchQuery}
-                onFocus={() => setSearchOpen(true)}
-                onChange={(event) => {
-                  setSearchQuery(event.target.value);
-                  setSelectedSearchResult(0);
-                  setSearchOpen(true);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'ArrowDown') {
-                    event.preventDefault();
-
-                    setSelectedSearchResult((index) =>
-                      Math.max(
-                        0,
-                        Math.min(
-                          searchResults.length - 1,
-                          index + 1
-                        )
-                      )
-                    );
-                  } else if (event.key === 'ArrowUp') {
-                    event.preventDefault();
-
-                    setSelectedSearchResult((index) =>
-                      Math.max(0, index - 1)
-                    );
-                  } else if (
-                    event.key === 'Enter' &&
-                    searchResults[selectedSearchResult]
-                  ) {
-                    event.preventDefault();
-
-                    chooseSearchResult(
-                      searchResults[selectedSearchResult]
-                    );
-                  } else if (event.key === 'Escape') {
-                    event.preventDefault();
-                    setSearchOpen(false);
-                  }
-                }}
-                placeholder="Search pages, subjects, topics…"
-                aria-label="Search pages, subjects and syllabus topics"
-                aria-expanded={searchOpen}
-                aria-controls="header-search-results"
-                autoComplete="off"
-              />
-
-              {searchQuery ? (
-                <button
-                  className="header-search-clear"
-                  type="button"
-                  aria-label="Clear search"
-                  onMouseDown={(event) =>
-                    event.preventDefault()
-                  }
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedSearchResult(0);
-                    setSearchOpen(true);
-                    searchInputRef.current?.focus();
-                  }}
-                >
-                  ×
-                </button>
-              ) : (
-                <kbd>Ctrl K</kbd>
-              )}
-            </div>
-
-            {searchOpen && (
-              <div
-                className="header-search-dropdown"
-                id="header-search-results"
-                role="listbox"
-                aria-label="Search results"
-              >
-                <div className="header-search-caption">
-                  <span>
-                    {searchQuery.trim()
-                      ? 'SEARCH RESULTS'
-                      : 'QUICK JUMP'}
-                  </span>
-
-                  <span>
-                    {searchResults.length}{' '}
-                    {searchResults.length === 1
-                      ? 'result'
-                      : 'results'}
-                  </span>
-                </div>
-
-                {searchResults.length > 0 ? (
-                  searchResults.map((item, index) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="option"
-                      aria-selected={
-                        selectedSearchResult === index
-                      }
-                      className={`header-search-result ${
-                        selectedSearchResult === index
-                          ? 'selected'
-                          : ''
-                      }`}
-                      onMouseEnter={() =>
-                        setSelectedSearchResult(index)
-                      }
-                      onClick={() =>
-                        chooseSearchResult(item)
-                      }
-                    >
-                      <span className="header-search-result-icon">
-                        <Icon
-                          name={item.icon}
-                          size={16}
-                        />
+    <div className="stack">
+      <div>
+        <p className="muted">Prelims and IT Mains, side by side</p>
+        <h1>8-week study planner</h1>
+      </div>
+      <div className="grid grid--2">
+        {state.sprintWeeks.map((w) => {
+          const d = w.tasks.filter((t) => t.done).length;
+          const p = pctOf(d, w.tasks.length);
+          const dr = drafts[w.id] || {};
+          return (
+            <section key={w.id} className="card week">
+              <div className="row between"><span className="muted">{w.weekNum}</span><strong className="num">{d}/{w.tasks.length} ({p}%)</strong></div>
+              <h2>{w.title}</h2>
+              <Progress pct={p} />
+              <ul className="tasks">
+                {w.tasks.map((t) => (
+                  <li key={t.id} className="task" data-done={t.done}>
+                    <label>
+                      <input type="checkbox" checked={t.done}
+                        onChange={() => patch(w.id, (ts) => ts.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))} />
+                      <span className="box"><Icon n="check" size={12} /></span>
+                      <span>
+                        <span className="task__text">{t.text}</span>
+                        <span className="chip" data-stage={t.stage}>{t.stage === 'prelims' ? 'Prelims' : 'IT Mains'}</span>
                       </span>
-
-                      <span className="header-search-result-copy">
-                        <strong>{item.label}</strong>
-                        <small>{item.description}</small>
-                      </span>
-
-                      <span className="header-search-result-kind">
-                        {item.kind}
-                      </span>
+                    </label>
+                    <button className="btn btn--icon" aria-label="Delete task" onClick={() => patch(w.id, (ts) => ts.filter((x) => x.id !== t.id))}>
+                      <Icon n="trash" size={13} />
                     </button>
-                  ))
-                ) : (
-                  <div className="header-search-empty">
-                    <SearchIcon size={19} />
-                    <strong>No matching result</strong>
-                    <span>
-                      Try “DBMS”, “ER model”, “PYQs” or “Focus”.
-                    </span>
-                  </div>
-                )}
-
-                <div className="header-search-footer">
-                  <span>
-                    <kbd>↑</kbd>
-                    <kbd>↓</kbd>
-                    navigate
-                  </span>
-
-                  <span>
-                    <kbd>↵</kbd>
-                    open
-                  </span>
-
-                  <span>
-                    <kbd>Esc</kbd>
-                    close
-                  </span>
-                </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="add-task">
+                <select className="field" aria-label="Stage" value={dr.stage || 'mains'} onChange={(e) => draft(w.id, 'stage', e.target.value)}>
+                  <option value="mains">Mains</option>
+                  <option value="prelims">Prelims</option>
+                </select>
+                <input className="field" placeholder="Add a task" value={dr.text || ''} onChange={(e) => draft(w.id, 'text', e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(w.id); } }} />
+                <button className="btn btn--blue btn--icon" aria-label="Add task" onClick={() => add(w.id)}><Icon n="plus" size={14} /></button>
               </div>
-            )}
-          </div>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
-          {/* Existing theme toggle. */}
-          <button
-            className="theme-btn"
-            type="button"
-            onClick={() =>
-              setState((current) => ({
-                ...current,
-                dark: !current.dark
-              }))
-            }
-            aria-label={
-              state.dark
-                ? 'Switch to light theme'
-                : 'Switch to dark theme'
-            }
-            title="Toggle theme (T)"
-          >
-            <Icon
-              name={state.dark ? 'sun' : 'moon'}
-              size={20}
-            />
-          </button>
-        </div>
-      </header>
+/* ───────── App shell ───────── */
+const VIEWS = { overview: Overview, syllabus: Syllabus, mocks: Mocks, planner: Planner };
 
-      <main
-        key={active}
-        ref={pageRef}
-        className="page"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={() => {
-          touchStartRef.current = null;
-        }}
-      >
-        {pages[active]}
-      </main>
+export default function App() {
+  const [state, setState] = useState(load);
+  const [tab, setTab] = useState('overview');
+  const [toast, setToast] = useState(null);
+  const timer = useRef(null);
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
+  });
 
-      {!idle && active !== 'focus' && (
-        <div className="dock" role="status">
-          <span
-            className={`dock-dot ${running ? 'live' : ''}`}
-          />
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem(THEME_KEY, theme); } catch { /* ignore */ }
+  }, [theme]);
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
-          <b>{clock(secsLeft)}</b>
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* quota */ }
+  }, [state]);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
-          <button
-            type="button"
-            className="ghost"
-            onClick={running ? pause : start}
-          >
-            {running ? 'Pause' : 'Resume'}
-          </button>
+  const notify = useCallback((msg) => {
+    setToast(msg);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setToast(null), 2600);
+  }, []);
 
-          <button
-            type="button"
-            className="link"
-            onClick={() => go('focus')}
-          >
-            Open
-          </button>
-        </div>
-      )}
+  const exportJson = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `asrb-icar-it-backup-${today()}.json` });
+    a.click();
+    URL.revokeObjectURL(url);
+    notify('Backup exported.');
+  };
+  const importJson = (file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        if (!parsed || typeof parsed !== 'object') throw new Error('bad file');
+        setState(normalize(parsed));
+        notify('Backup restored.');
+      } catch { notify('That file is not a valid backup.'); }
+    };
+    reader.readAsText(file);
+  };
 
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
-
-      <footer className="foot">
-        <div>
-          GATE CSE study tracker
-          <span>·</span>
-          Progress is stored locally in this browser
-          <span>·</span>
-          Press 1–9 to switch pages, / or Ctrl K to search, T for theme
-        </div>
-
-        <div className="made-by">
-          Made by <span className="maker-icon">✦</span>{' '}
-          <strong>Tejas Patel</strong>
-        </div>
-      </footer>
+  const View = VIEWS[tab];
+  return (
+    <div className="app" data-theme={theme}>
+      <Header tab={tab} setTab={setTab} onExport={exportJson} onImport={importJson} theme={theme} onTheme={toggleTheme} />
+      <AnimatePresence mode="wait">
+        <motion.main key={tab} className="wrap page" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+          <View state={state} setState={setState} notify={notify} setTab={setTab} theme={theme} />
+        </motion.main>
+      </AnimatePresence>
+      <AnimatePresence>
+        {toast && (
+          <motion.div className="toast" role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}>
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
