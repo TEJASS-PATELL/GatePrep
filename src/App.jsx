@@ -25,7 +25,6 @@ import {
   SYLLABUS_DATA,
   INITIAL_SPRINT_WEEKS,
   SAMPLE_MOCKS,
-  POMODORO_PRESETS,
   PRELIMS_TARGET_ISO,
   STORAGE_KEY,
 } from './data';
@@ -66,10 +65,11 @@ const getChartTheme = (theme) => {
 
 /* ───────── Static UI Configuration ───────── */
 const TABS = [
-  { id: 'overview', label: 'Overview', icon: 'grid' },
-  { id: 'syllabus', label: 'Syllabus', icon: 'list' },
-  { id: 'mocks', label: 'Mock Lab', icon: 'chart' },
-  { id: 'planner', label: '8-Week Plan', icon: 'cal' },
+  { id: 'overview', label: 'Overview', icon: 'grid', key: '1' },
+  { id: 'syllabus', label: 'Syllabus', icon: 'list', key: '2' },
+  { id: 'pyq', label: 'PYQ & Pattern', icon: 'book', key: '3' },
+  { id: 'mocks', label: 'Mock Lab', icon: 'chart', key: '4' },
+  { id: 'planner', label: '8-Week Plan', icon: 'cal', key: '5' },
 ];
 
 const FOCUS_TAGS = [
@@ -111,10 +111,247 @@ const PATTERN_ROWS = [
   ['Min. Qualifying', 'UR 30 · OBC/EWS 25 · SC/ST/PwBD 20', 'UR 90 · OBC/EWS 75 · SC/ST/PwBD 60'],
 ];
 
+/* ───────── High-Yield ("Hot") Topics Map (Keyed by SYLLABUS_DATA topic ID) ───────── */
+const HOT_TOPICS = {
+  // Prelims High-Yield
+  'p1-1': 'Environment treaties, biodiversity hotspots & national parks appear regularly.',
+  'p1-2': 'Focus on last 6–9 months national schemes, science missions & agri-budget.',
+  'p2-1': 'Subject-verb agreement, conditional tenses & active/passive conversions.',
+  'p2-2': 'High-frequency one-word substitutions & idioms are fast 15-second scorers.',
+  'p3-2': 'Ratio, percentage & average shortcuts save crucial seconds in the 60-min CBT.',
+  'p3-3': 'Successive discounts & CI vs SI difference formulas are staple MCQs.',
+  'p3-6': 'Circle chord/tangent theorems & triangle similarity ratios repeat often.',
+  'p3-7': 'Direct volume & surface-area ratio questions (cone, cylinder, sphere).',
+  'p3-9': '3–5 quick marks from bar/pie percentage comparison—attempt early.',
+  'p4-1': 'Kharif/Rabi seasons, soil orders (Alluvial/Black/Red) & dryland concepts.',
+  'p4-4': 'Botanical names, origin centres & MSP/leading producer states.',
+  'p4-6': 'Pathogen-to-disease matching (Rice Blast, Wheat Rust, Potato Late Blight).',
+  'p4-7': 'Indigenous vs exotic cattle/poultry breeds & common viral/bacterial diseases.',
+  'p4-11': 'ICAR headquarters, key institutes (IARI, IVRI, NDRI, NAARM) & KVK mandate.',
+  'p4-12': 'Exact enactment years & objectives of Seeds Act 1966, PPV&FR 2001 & BD Act.',
+
+  // IT Mains High-Yield (100% Merit Decider)
+  'm1-2': 'FCFS, SJF, SRTF, Round Robin turnaround/waiting time & context-switch concepts.',
+  'm1-3': 'Binary vs counting semaphores, race conditions & Peterson/critical-section rules.',
+  'm1-4': "4 Coffman conditions, Banker's safe-sequence check & resource-allocation graphs.",
+  'm1-5': 'Page fault calculation (FIFO/LRU/Optimal), Belady anomaly, TLB & thrashing.',
+  'm2-3': 'OSI vs TCP/IP layer mapping, CIDR subnetting, Class A–E & IPv4 vs IPv6 headers.',
+  'm2-4': 'Standard port numbers (HTTP 80, HTTPS 443, DNS 53, SMTP 25, SSH 22) & TCP 3-way handshake.',
+  'm2-5': 'Symmetric (AES/DES) vs Asymmetric (RSA/ECC) key roles & lossless vs lossy compression.',
+  'm2-6': 'Digital Signature key usage (Sender Private Key), CA certificates & stateless vs stateful firewalls.',
+  'm3-2': 'Super/Candidate/Primary/Foreign keys & referential integrity actions (CASCADE/SET NULL).',
+  'm3-4': 'Identifying highest normal form (1NF–BCNF), lossless join & dependency preservation.',
+  'm3-5': 'WHERE vs HAVING, JOIN row counts, correlated subqueries, GROUP BY & triggers.',
+  'm3-6': 'ACID properties, 2PL, conflict serializability, dirty/phantom reads & undo/redo logs.',
+  'm4-2': 'When to pick Waterfall, Spiral, V-Model or Agile/Scrum sprints.',
+  'm4-4': 'PERT expected time formula (O+4M+P)/6 & finding Critical Path / slack time.',
+  'm4-5': 'Cyclomatic Complexity V(G) = E − N + 2P = Predicate Nodes + 1.',
+  'm4-6': 'Black-box (BVA/Equivalence) vs White-box testing, Alpha vs Beta & Regression.',
+  'm5-2': 'Stack/Queue applications (infix-postfix, recursion) & Linked List operation complexities.',
+  'm5-3': 'BST traversals (Inorder = sorted), AVL rotations, Heapify O(n) & BFS/DFS complexity.',
+  'm5-4': 'Best/Avg/Worst time & space complexity of Quick, Merge, Heap & Insertion sort + stability.',
+  'm5-6': 'Compile-time (overloading) vs Run-time (virtual/overriding) polymorphism & abstract vs interface.',
+  'm6-2': 'HTML5 semantic tags, form input types, localStorage vs sessionStorage.',
+  'm6-3': 'CSS specificity order (inline > ID > class > tag), Box Model & Flexbox/Grid axes.',
+  'm6-4': 'Event loop/microtasks, var/let/const hoisting, closures, Promises & async/await.',
+  'm7-2': 'Flutter (Dart/Widget tree) vs React Native (JS bridge/native components) comparison.',
+  'm7-4': 'HTTP methods (GET/POST/PUT/PATCH/DELETE), idempotency & status codes (200/201/401/403/404/500).',
+  'm8-1': 'Common Bash commands (grep, awk, sed, ps, top, netstat/ss) & PowerShell Verb-Noun cmdlets.',
+  'm8-2': 'DNS record types (A, AAAA, CNAME, MX, PTR), DHCP DORA process & /etc config paths.',
+  'm8-3': 'Linux octal permissions (chmod 755/644/754), chown & Active Directory GPO/OU basics.',
+  'm9-1': 'CAP theorem, ACID vs BASE & matching NoSQL stores (MongoDB, Redis, Cassandra, Neo4j).',
+  'm9-2': 'DDL vs DML vs DCL (GRANT/REVOKE) vs TCL (COMMIT/ROLLBACK/SAVEPOINT).',
+  'm9-3': 'B+ Tree vs Hash indexing, clustered vs non-clustered indexes & EXPLAIN query plans.',
+  'm10-1': 'Bias-variance tradeoff, overfitting/regularization, precision/recall/F1 & k-Means vs KNN.',
+  'm10-2': 'Activation functions (ReLU/Sigmoid/Softmax), vanishing gradients & backpropagation.',
+  'm10-3': 'Self-attention Q·Kᵀ/√d_k scaling, multi-head attention & positional encoding.',
+  'm10-4': 'Tokenization, temperature/top-p sampling, RAG vs fine-tuning & hallucination mitigation.',
+};
+
+/* ───────── PYQ & Expected Question Archetypes ───────── */
+const QUESTION_ARCHETYPES = [
+  {
+    stage: 'prelims',
+    title: 'Stage 1 · Prelims CBT (Qualifying Speed Test)',
+    pace: '36 sec / question',
+    items: [
+      {
+        type: 'General Agriculture (25 Qs)',
+        share: '25% weight',
+        pattern:
+          'Direct factual recall from ICAR-style syllabus: crop diseases & pathogens, soil/agronomy terms, livestock breeds, ICAR institute locations, and enactment years of Agri Acts.',
+      },
+      {
+        type: 'Quantitative Aptitude (25 Qs)',
+        share: '25% weight',
+        pattern:
+          'SSC CGL Tier-1 level calculation speed: Percentage, Ratio, Profit/Loss, Geometry/Mensuration formulas, Trigonometry values, and 1–2 short DI bar/pie sets.',
+      },
+      {
+        type: 'General English (25 Qs)',
+        share: '25% weight',
+        pattern:
+          'Error spotting, active/passive & direct/indirect speech, synonym/antonym, idioms, para-jumbles, and 1 short reading comprehension or cloze passage.',
+      },
+      {
+        type: 'General Knowledge (25 Qs)',
+        share: '25% weight',
+        pattern:
+          'Static Indian History/Geography/Polity basics, graduate-level everyday science, environment awareness, and last 6–9 months national/science current affairs.',
+      },
+    ],
+  },
+  {
+    stage: 'mains',
+    title: 'Stage 2 · IT Mains CBT (100% Merit Decider)',
+    pace: '72 sec / question',
+    items: [
+      {
+        type: 'Core CS Conceptual & Formula MCQs (OS, CN, DBMS, DSA)',
+        share: '~45–55% expected',
+        pattern:
+          'Classic Govt. IT Officer questions (NIC/NIELIT/ISRO level): page faults, deadlock conditions, CIDR subnetting, port numbers, SQL query output, normal forms, and sorting complexities.',
+      },
+      {
+        type: 'Applied Dev & Administration (Web, Mobile, Linux/Win, DBA)',
+        share: '~25–30% expected',
+        pattern:
+          'Practical syntax & CLI behaviour: JS hoisting/async, CSS specificity, HTTP status codes, Flutter vs React Native, Linux chmod/grep/DORA, SQL GRANT/REVOKE, and NoSQL types.',
+      },
+      {
+        type: 'Software Engineering & Modern AI (Units 4 & 10)',
+        share: '~15–20% expected',
+        pattern:
+          'SDLC model selection, Cyclomatic Complexity/PERT numericals, testing types, ML evaluation metrics (Precision/Recall), ReLU/Softmax, Transformer attention, and LLM/RAG basics.',
+      },
+      {
+        type: 'Statement / Match-the-Following Traps',
+        share: 'High −1 risk',
+        pattern:
+          '"Which of the following is NOT true?" and 2-statement questions. With −1 penalty (33% deduction), blind guessing destroys rank—skip if you cannot eliminate 2 options.',
+      },
+    ],
+  },
+];
+
+/* ───────── Subject Priority & Negative-Marking Trap Matrix ───────── */
+const PRIORITY_MATRIX = [
+  {
+    module: 'Units 1, 2 & 3 (OS, Networking, DBMS)',
+    tier: 'Tier 1 · Must Master',
+    focus: 'Scheduling, Deadlocks, Paging, OSI/TCP-IP, Ports, Subnetting, SQL Joins/HAVING, 1NF–BCNF, ACID',
+    trap: 'Confusing WHERE vs HAVING, or Public vs Private key usage in Digital Signatures vs Encryption.',
+  },
+  {
+    module: 'Unit 5 (DSA & Programming)',
+    tier: 'Tier 1 · Must Master',
+    focus: 'Time/Space complexity table, Tree traversals, Heap/BST properties, OOP polymorphism & C++/Java/Python outputs',
+    trap: 'Forgetting worst-case QuickSort O(n²) vs MergeSort O(n log n), or stability of sorting algorithms.',
+  },
+  {
+    module: 'Units 6, 8 & 9 (Web, Server Admin, DBA)',
+    tier: 'Tier 2 · High ROI',
+    focus: 'HTML5/CSS Box Model, JS async/DOM, Linux chmod/bash, DNS/DHCP, NoSQL types, B+ Tree indexing',
+    trap: 'Mixing up Linux octal bits (r=4, w=2, x=1) or DDL (auto-commit) vs DML/DCL commands.',
+  },
+  {
+    module: 'Units 4, 7 & 10 (SE, Mobile, AI Tech)',
+    tier: 'Tier 2 · Rank Booster',
+    focus: 'Cyclomatic Complexity, PERT/CPM, SDLC/Testing, REST status codes, Flutter/RN, ML metrics, Transformers/LLMs',
+    trap: 'Skipping Unit 10 (AI/Transformers) assuming it is minor—modern syllabus additions yield easy direct MCQs.',
+  },
+  {
+    module: 'Prelims P4 (General Agriculture)',
+    tier: 'Prelims Decider',
+    focus: 'Crop diseases, Soil/Agronomy basics, Livestock breeds, ICAR/KVK roles & Agri Acts (1966, 2001, 2002)',
+    trap: 'Ignoring Agriculture as a CS graduate—25 Qs here decide whether you safely clear the 1:15 cutoff.',
+  },
+];
+
+/* ───────── Representative Practice Questions (Illustrative Samples) ───────── */
+const SAMPLE_PRACTICE_QS = [
+  {
+    id: 'sq-1',
+    stage: 'mains',
+    unit: 'Unit 1 · OS Concepts (Deadlocks)',
+    q: 'Which of the following is NOT one of the four necessary (Coffman) conditions required for a deadlock to occur?',
+    options: ['Mutual Exclusion', 'Hold and Wait', 'Preemption', 'Circular Wait'],
+    answer: 2,
+    explanation:
+      'The four necessary Coffman conditions are Mutual Exclusion, Hold and Wait, NO Preemption, and Circular Wait. Allowing "Preemption" actually breaks/prevents deadlock.',
+  },
+  {
+    id: 'sq-2',
+    stage: 'mains',
+    unit: 'Unit 2 · Networking (Security Trap)',
+    q: 'To create a Digital Signature for a message M (ensuring authentication and non-repudiation), the sender encrypts the hash digest of M using:',
+    options: [
+      "Sender's Public Key",
+      "Sender's Private Key",
+      "Receiver's Public Key",
+      "Receiver's Private Key",
+    ],
+    answer: 1,
+    explanation:
+      "Digital Signature = Encrypt Hash(M) with Sender's Private Key so anyone can verify it with Sender's Public Key. Trap: Receiver's Public Key is used for confidentiality, NOT signatures.",
+  },
+  {
+    id: 'sq-3',
+    stage: 'mains',
+    unit: 'Unit 3 · DBMS (SQL & Normalization)',
+    q: 'Which SQL clause is used to filter groups AFTER aggregate functions like COUNT() or AVG() have been computed?',
+    options: ['WHERE', 'ORDER BY', 'HAVING', 'DISTINCT'],
+    answer: 2,
+    explanation:
+      'WHERE filters individual rows before grouping; HAVING filters aggregated groups after GROUP BY. One of the most repeated SQL MCQs in Govt. IT exams.',
+  },
+  {
+    id: 'sq-4',
+    stage: 'mains',
+    unit: 'Unit 8 · Server Admin (Linux CLI)',
+    q: 'In Linux, running `chmod 754 deploy.sh` grants which permissions to Owner, Group, and Others respectively?',
+    options: ['rwx, r-x, r--', 'rwx, rw-, r--', 'rw-, r-x, r-x', 'rwx, r--, r-x'],
+    answer: 0,
+    explanation:
+      'Octal values: r=4, w=2, x=1. So 7 = 4+2+1 (rwx), 5 = 4+0+1 (r-x), 4 = 4+0+0 (r--). Memorize 755, 644, 600, and 754.',
+  },
+  {
+    id: 'sq-5',
+    stage: 'mains',
+    unit: 'Unit 10 · AI Technologies (Modern Unit)',
+    q: 'In the Transformer architecture, why is the dot product Q·Kᵀ divided by √d_k in Scaled Dot-Product Attention?',
+    options: [
+      'To reduce vocabulary size during tokenization',
+      'To prevent large dot products from pushing softmax into tiny-gradient regions',
+      'To replace positional encoding in the decoder',
+      'To convert supervised learning into reinforcement learning',
+    ],
+    answer: 1,
+    explanation:
+      'When dimension d_k is large, Q·Kᵀ grows large in magnitude, saturating softmax and causing vanishing gradients. Scaling by 1/√d_k keeps variance near 1.',
+  },
+  {
+    id: 'sq-6',
+    stage: 'prelims',
+    unit: 'Prelims P4 · General Agriculture (ICAR Style)',
+    q: 'The "Blast" disease of Rice, a major fungal disease listed in Indian crop protection syllabi, is caused by which pathogen?',
+    options: [
+      'Puccinia graminis',
+      'Magnaporthe oryzae (Pyricularia oryzae)',
+      'Xanthomonas oryzae',
+      'Phytophthora infestans',
+    ],
+    answer: 1,
+    explanation:
+      'Rice Blast is caused by fungus Magnaporthe oryzae. (Other options: Puccinia = Wheat Rust, Xanthomonas oryzae = Bacterial Leaf Blight of Rice, Phytophthora infestans = Late Blight of Potato.)',
+  },
+];
+
 /* ───────── Inline SVG Icons (Zero External Dependency) ───────── */
 const ICON_PATHS = {
   grid: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  book: 'M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20',
   chart: 'M3 3v18h18M7 14l4-4 3 3 5-6',
   cal: 'M8 2v4M16 2v4M3 6h18v15H3zM3 10h18',
   download: 'M21 15v4H3v-4M7 10l5 5 5-5M12 15V3',
@@ -123,6 +360,7 @@ const ICON_PATHS = {
   down: 'M6 9l6 6 6-6',
   play: 'M6 4l14 8-14 8z',
   pause: 'M7 4v16M17 4v16',
+  stop: 'M6 6h12v12H6z',
   reset: 'M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8M3 3v5h5',
   plus: 'M12 5v14M5 12h14',
   trash: 'M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15',
@@ -133,6 +371,7 @@ const ICON_PATHS = {
   sun: 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42',
   moon: 'M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z',
   arrow: 'M5 12h14M13 6l6 6-6 6',
+  flame: 'M12 2c.5 3.5-2.5 5.5-2.5 8.5a3.5 3.5 0 007 0c0-2-1-3.5-1.5-4.5 2 1.5 3.5 4 3.5 7a6.5 6.5 0 11-13 0c0-4 3-7 6.5-11z',
   x: 'M18 6L6 18M6 6l12 12',
 };
 
@@ -162,8 +401,24 @@ const ProgressBar = ({ pct }) => (
 const isDone = (status) => status === 'Revised' || status === 'Mastered';
 const pctOf = (done, total) => (total ? Math.round((done / total) * 100) : 0);
 const clamp = (val, min = 0, max = 100) => Math.max(min, Math.min(max, Number(val) || 0));
-const fmtClock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const todayISO = () => new Date().toISOString().slice(0, 10);
+
+const fmtStopwatch = (totalSecs) => {
+  const s = Math.max(0, Math.floor(totalSecs));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+};
+
+const fmtDurationShort = (totalSecs) => {
+  const s = Math.max(0, Math.floor(totalSecs));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  if (hrs > 0) return `${hrs}h ${mins}m`;
+  if (mins > 0) return `${mins}m ${s % 60}s`;
+  return `${s}s`;
+};
 
 const scoreMock = ({ mode, correct, wrong }) => {
   const mains = mode === 'mains';
@@ -188,6 +443,7 @@ const normalizeState = (raw = {}, fallbackMocks = []) => ({
     Array.isArray(raw.sprintWeeks) && raw.sprintWeeks.length === INITIAL_SPRINT_WEEKS.length
       ? raw.sprintWeeks
       : INITIAL_SPRINT_WEEKS,
+  studyLogs: Array.isArray(raw.studyLogs) ? raw.studyLogs : [],
   pomodoroSessions: Number(raw.pomodoroSessions) || 0,
 });
 
@@ -232,45 +488,67 @@ function useCountdown(iso) {
   return time;
 }
 
-function usePomodoro(onComplete) {
-  const [preset, setPreset] = useState(POMODORO_PRESETS[0]);
-  const [secs, setSecs] = useState(POMODORO_PRESETS[0].mins * 60);
+/* Open-Ended Count-Up Stopwatch (00:00:00 → runs accurately until stopped/saved) */
+function useStopwatch(onSaveSession) {
   const [running, setRunning] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [tag, setTag] = useState(FOCUS_TAGS[0]);
+
+  const accumulatedRef = useRef(0);
+  const startedAtRef = useRef(null);
 
   useEffect(() => {
     if (!running) return undefined;
-    const id = setInterval(() => {
-      setSecs((prev) => Math.max(0, prev - 1));
-    }, 1000);
+    const tick = () => {
+      if (startedAtRef.current !== null) {
+        const delta = Math.floor((Date.now() - startedAtRef.current) / 1000);
+        setElapsed(accumulatedRef.current + delta);
+      }
+    };
+    tick();
+    const id = setInterval(tick, 500);
     return () => clearInterval(id);
   }, [running]);
 
-  useEffect(() => {
-    if (running && secs === 0) {
+  const startOrPause = useCallback(() => {
+    if (running) {
+      if (startedAtRef.current !== null) {
+        accumulatedRef.current += Math.floor((Date.now() - startedAtRef.current) / 1000);
+      }
+      startedAtRef.current = null;
+      setElapsed(accumulatedRef.current);
       setRunning(false);
-      setSecs(preset.mins * 60);
-      onComplete(preset.id === 'sprint' || preset.id === 'deep', tag);
+    } else {
+      startedAtRef.current = Date.now();
+      setRunning(true);
     }
-  }, [running, secs, preset, tag, onComplete]);
+  }, [running]);
 
-  const selectPreset = useCallback((nextPreset) => {
+  const finishAndSave = useCallback(() => {
+    let total = accumulatedRef.current;
+    if (running && startedAtRef.current !== null) {
+      total += Math.floor((Date.now() - startedAtRef.current) / 1000);
+    }
+    if (total < 1) return;
     setRunning(false);
-    setPreset(nextPreset);
-    setSecs(nextPreset.mins * 60);
-  }, []);
+    accumulatedRef.current = 0;
+    startedAtRef.current = null;
+    setElapsed(0);
+    onSaveSession(total, tag);
+  }, [running, tag, onSaveSession]);
 
-  const toggle = useCallback(() => setRunning((r) => !r), []);
   const reset = useCallback(() => {
     setRunning(false);
-    setSecs(preset.mins * 60);
-  }, [preset]);
+    accumulatedRef.current = 0;
+    startedAtRef.current = null;
+    setElapsed(0);
+  }, []);
 
-  return { preset, secs, running, tag, setTag, selectPreset, toggle, reset };
+  return { running, elapsed, tag, setTag, startOrPause, finishAndSave, reset };
 }
 
 /* ───────── Header Component ───────── */
-function Header({ tab, setTab, onExport, onImport, theme, onTheme, pomo }) {
+function Header({ tab, setTab, onExport, onImport, theme, onTheme, stopwatch }) {
   const c = useCountdown(PRELIMS_TARGET_ISO);
   const fileRef = useRef(null);
 
@@ -283,14 +561,15 @@ function Header({ tab, setTab, onExport, onImport, theme, onTheme, pomo }) {
         </button>
 
         <div className="row">
-          {pomo.running && (
+          {(stopwatch.running || stopwatch.elapsed > 0) && (
             <button
               className="live-pill num"
+              data-active={stopwatch.running}
               onClick={() => setTab('overview')}
-              title="Active focus session — click to view timer"
+              title="Open Study Stopwatch"
             >
               <span className="live-dot" />
-              <span>{fmtClock(pomo.secs)}</span>
+              <span>{fmtStopwatch(stopwatch.elapsed)}</span>
             </button>
           )}
 
@@ -326,7 +605,11 @@ function Header({ tab, setTab, onExport, onImport, theme, onTheme, pomo }) {
             <span className="hide-sm">Export</span>
           </button>
 
-          <button className="btn btn--sm" onClick={() => fileRef.current?.click()} title="Import backup JSON">
+          <button
+            className="btn btn--sm"
+            onClick={() => fileRef.current?.click()}
+            title="Import backup JSON"
+          >
             <Icon n="upload" size={13} />
             <span className="hide-sm">Import</span>
           </button>
@@ -371,25 +654,39 @@ function Header({ tab, setTab, onExport, onImport, theme, onTheme, pomo }) {
   );
 }
 
-/* ───────── Focus Timer Card ───────── */
-function FocusTimerCard({ sessions, pomo }) {
+/* ───────── Study Stopwatch Card (Starts at 00:00:00, runs until stopped) ───────── */
+function StudyStopwatchCard({ studyLogs, stopwatch, onDeleteLog }) {
+  const today = todayISO();
+
+  const stats = useMemo(() => {
+    const todaySecs = studyLogs
+      .filter((l) => l.date === today)
+      .reduce((sum, l) => sum + (Number(l.seconds) || 0), 0);
+    const totalSecs = studyLogs.reduce((sum, l) => sum + (Number(l.seconds) || 0), 0);
+    return { todaySecs, totalSecs };
+  }, [studyLogs, today]);
+
+  const recentLogs = studyLogs.slice(-3).reverse();
+
   return (
     <aside className="card timer-card">
       <div className="row between">
         <div>
-          <p className="kicker">Deep Work</p>
-          <h2>Focus Timer</h2>
+          <p className="kicker">Open-Ended Stopwatch</p>
+          <h2>Study Focus Timer</h2>
         </div>
-        <span className="tag num">{sessions} logged</span>
+        <span className="tag num" data-stage="mains">
+          Today {fmtDurationShort(stats.todaySecs + stopwatch.elapsed)}
+        </span>
       </div>
 
-      <label className="field-label" htmlFor="pomo-focus">
+      <label className="field-label" htmlFor="study-focus-tag">
         Active Subject
         <select
-          id="pomo-focus"
+          id="study-focus-tag"
           className="field"
-          value={pomo.tag}
-          onChange={(e) => pomo.setTag(e.target.value)}
+          value={stopwatch.tag}
+          onChange={(e) => stopwatch.setTag(e.target.value)}
         >
           {FOCUS_TAGS.map((t) => (
             <option key={t} value={t}>
@@ -399,41 +696,77 @@ function FocusTimerCard({ sessions, pomo }) {
         </select>
       </label>
 
-      <div className="grid grid--2 grid--tight">
-        {POMODORO_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className="btn btn--sm"
-            aria-pressed={pomo.preset.id === p.id}
-            onClick={() => pomo.selectPreset(p)}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="timer-readout" data-running={pomo.running}>
-        <strong className="serif num">{fmtClock(pomo.secs)}</strong>
-        <span className="muted small">{pomo.running ? `In session · ${pomo.tag}` : 'Ready to start'}</span>
+      <div className="timer-readout" data-running={stopwatch.running}>
+        <strong className="serif num">{fmtStopwatch(stopwatch.elapsed)}</strong>
+        <span className="muted small">
+          {stopwatch.running
+            ? `Running · ${stopwatch.tag}`
+            : stopwatch.elapsed > 0
+            ? 'Paused · Resume or Save Session'
+            : 'Starts from 00:00:00 until you stop'}
+        </span>
       </div>
 
       <div className="grid grid--2 grid--tight">
-        <button type="button" className="btn btn--accent" onClick={pomo.toggle}>
-          <Icon n={pomo.running ? 'pause' : 'play'} size={14} />
-          {pomo.running ? 'Pause' : 'Start'}
+        <button type="button" className="btn btn--accent" onClick={stopwatch.startOrPause}>
+          <Icon n={stopwatch.running ? 'pause' : 'play'} size={14} />
+          {stopwatch.running ? 'Pause' : stopwatch.elapsed > 0 ? 'Resume' : 'Start'}
         </button>
-        <button type="button" className="btn" onClick={pomo.reset}>
-          <Icon n="reset" size={14} />
-          Reset
+
+        <button
+          type="button"
+          className="btn"
+          disabled={stopwatch.elapsed < 1}
+          onClick={stopwatch.finishAndSave}
+        >
+          <Icon n="stop" size={13} />
+          Stop & Save
         </button>
+      </div>
+
+      {stopwatch.elapsed > 0 && (
+        <button type="button" className="btn btn--sm" onClick={stopwatch.reset}>
+          <Icon n="reset" size={13} />
+          Discard & Reset to 00:00:00
+        </button>
+      )}
+
+      <div className="timer-log-box">
+        <div className="row between">
+          <span className="kicker">Recent Study Logs</span>
+          <span className="muted small num">Total {fmtDurationShort(stats.totalSecs)}</span>
+        </div>
+
+        {recentLogs.length === 0 ? (
+          <p className="muted small">No sessions logged yet. Start studying from 00:00:00.</p>
+        ) : (
+          <ul className="log-list">
+            {recentLogs.map((log) => (
+              <li key={log.id} className="log-row">
+                <div className="log-row__meta">
+                  <span className="small">{log.tag}</span>
+                  <span className="muted small num">
+                    {log.date} · {fmtDurationShort(log.seconds)}
+                  </span>
+                </div>
+                <button
+                  className="btn btn--icon"
+                  aria-label="Delete study session"
+                  onClick={() => onDeleteLog(log.id)}
+                >
+                  <Icon n="trash" size={12} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </aside>
   );
 }
 
 /* ───────── View 1: Overview ───────── */
-function Overview({ state, setTab, onJumpUnit, theme, pomo }) {
+function Overview({ state, setTab, onJumpUnit, onJumpHotTopics, theme, stopwatch, onDeleteLog }) {
   const chart = getChartTheme(theme);
 
   const modules = useMemo(
@@ -461,14 +794,20 @@ function Overview({ state, setTab, onJumpUnit, theme, pomo }) {
           done: 0,
           total: 0,
         });
+
+    const allTopics = SYLLABUS_DATA.flatMap((u) => u.topics);
+    const hotTopics = allTopics.filter((t) => Boolean(HOT_TOPICS[t.id]));
+    const hotDone = hotTopics.filter((t) => isDone(state.statuses[t.id])).length;
     const mainsScores = state.mocks.filter((m) => m.mode === 'mains').map((m) => scoreMock(m).net);
+
     return {
       all: sum(null),
       prelims: sum('prelims'),
       mains: sum('mains'),
+      hot: { done: hotDone, total: hotTopics.length },
       bestMains: mainsScores.length ? Math.max(...mainsScores) : null,
     };
-  }, [modules, state.mocks]);
+  }, [modules, state.statuses, state.mocks]);
 
   const kpis = [
     { label: 'Overall Mastery', stage: null, ...totals.all },
@@ -521,21 +860,25 @@ function Overview({ state, setTab, onJumpUnit, theme, pomo }) {
         })}
 
         <div className="card kpi-card" data-stage="mains">
-          <span className="kicker">Best IT Mains Score</span>
+          <div className="row between">
+            <span className="kicker">Hot Topics Mastery</span>
+            <span className="muted small num">Best Mains: {totals.bestMains ?? '—'}/300</span>
+          </div>
           <div className="kpi-card__row">
             <strong className="serif num kpi-card__val">
-              {totals.bestMains ?? '—'}
-              <small>/300</small>
+              {pctOf(totals.hot.done, totals.hot.total)}%
             </strong>
-            <span className="muted small num">{state.mocks.length} logged</span>
+            <span className="muted small num">
+              {totals.hot.done}/{totals.hot.total} high-yield
+            </span>
           </div>
-          <button className="text-link" onClick={() => setTab('mocks')}>
-            Open Mock Lab <Icon n="arrow" size={13} />
+          <button className="text-link" onClick={onJumpHotTopics}>
+            Review Hot Topics <Icon n="arrow" size={13} />
           </button>
         </div>
       </section>
 
-      {/* Chart + Persistent Pomodoro Bento */}
+      {/* Chart + Open-Ended Stopwatch Bento */}
       <section className="split">
         <div className="card">
           <div className="row between wrap-row">
@@ -586,7 +929,11 @@ function Overview({ state, setTab, onJumpUnit, theme, pomo }) {
           </div>
         </div>
 
-        <FocusTimerCard sessions={state.pomodoroSessions} pomo={pomo} />
+        <StudyStopwatchCard
+          studyLogs={state.studyLogs}
+          stopwatch={stopwatch}
+          onDeleteLog={onDeleteLog}
+        />
       </section>
 
       {/* Official Pattern & Rules Table */}
@@ -596,9 +943,10 @@ function Overview({ state, setTab, onJumpUnit, theme, pomo }) {
             <p className="kicker">Reference Specification</p>
             <h2>Exam Pattern & Qualifying Thresholds</h2>
           </div>
-          <span className="muted small num">
-            Reg: 18 Nov – 17 Dec 2026 · Correction: 18–20 Dec 2026 · asrb.gov.in
-          </span>
+          <button className="btn btn--sm" onClick={() => setTab('pyq')}>
+            <Icon n="book" size={13} />
+            Open PYQ & Question Guide
+          </button>
         </div>
 
         <div className="table-wrap">
@@ -634,19 +982,39 @@ function Overview({ state, setTab, onJumpUnit, theme, pomo }) {
   );
 }
 
-/* ───────── View 2: Syllabus Tracker ───────── */
-function Syllabus({ state, setState, focusUnitId, onClearFocusUnit }) {
+/* ───────── View 2: Syllabus Tracker (With Hot Topics & Exam Hints) ───────── */
+function Syllabus({
+  state,
+  setState,
+  focusUnitId,
+  initialHotOnly,
+  onClearFocusUnit,
+  onClearHotOnly,
+}) {
   const [stage, setStage] = useState('all');
   const [status, setStatus] = useState('all');
+  const [onlyHot, setOnlyHot] = useState(false);
   const [onlyNotes, setOnlyNotes] = useState(false);
   const [query, setQuery] = useState('');
   const [openUnits, setOpenUnits] = useState(() => new Set(['pre-4', 'm-1']));
   const [openNotes, setOpenNotes] = useState(() => new Set());
 
   useEffect(() => {
+    if (initialHotOnly) {
+      setStage('all');
+      setStatus('all');
+      setOnlyNotes(false);
+      setQuery('');
+      setOnlyHot(true);
+      onClearHotOnly();
+    }
+  }, [initialHotOnly, onClearHotOnly]);
+
+  useEffect(() => {
     if (!focusUnitId) return;
     setStage('all');
     setStatus('all');
+    setOnlyHot(false);
     setOnlyNotes(false);
     setQuery('');
     setOpenUnits((prev) => new Set(prev).add(focusUnitId));
@@ -688,24 +1056,28 @@ function Syllabus({ state, setState, focusUnitId, onClearFocusUnit }) {
         shown: u.topics.filter((t) => {
           const st = state.statuses[t.id] || STATUS_LIST[0];
           const hasNote = (state.notes[t.id] || '').trim().length > 0;
+          const isHot = Boolean(HOT_TOPICS[t.id]);
           const matchStatus = status === 'all' || st === status;
+          const matchHot = !onlyHot || isHot;
           const matchNote = !onlyNotes || hasNote;
           const matchQuery =
             !needle ||
             t.title.toLowerCase().includes(needle) ||
-            u.name.toLowerCase().includes(needle);
-          return matchStatus && matchNote && matchQuery;
+            u.name.toLowerCase().includes(needle) ||
+            (HOT_TOPICS[t.id] || '').toLowerCase().includes(needle);
+          return matchStatus && matchHot && matchNote && matchQuery;
         }),
       }))
       .filter((u) => u.shown.length > 0);
-  }, [stage, status, onlyNotes, query, state.statuses, state.notes]);
+  }, [stage, status, onlyHot, onlyNotes, query, state.statuses, state.notes]);
 
   const totalVisibleTopics = filteredUnits.reduce((sum, u) => sum + u.shown.length, 0);
-  const isFiltering = query.trim() !== '' || status !== 'all' || onlyNotes;
+  const isFiltering = query.trim() !== '' || status !== 'all' || onlyHot || onlyNotes;
 
   const clearFilters = () => {
     setStage('all');
     setStatus('all');
+    setOnlyHot(false);
     setOnlyNotes(false);
     setQuery('');
   };
@@ -714,7 +1086,7 @@ function Syllabus({ state, setState, focusUnitId, onClearFocusUnit }) {
     <div className="stack">
       <div className="row between wrap-row">
         <div>
-          <p className="kicker">Official ASRB ICAR CCE 2026 Syllabus</p>
+          <p className="kicker">Official ASRB ICAR CCE 2026 Syllabus · High-Yield Topics Tagged</p>
           <h1>Syllabus Tracker</h1>
         </div>
         <div className="row">
@@ -749,14 +1121,25 @@ function Syllabus({ state, setState, focusUnitId, onClearFocusUnit }) {
               </button>
             ))}
           </div>
-          <button
-            className="btn btn--sm"
-            aria-pressed={onlyNotes}
-            onClick={() => setOnlyNotes((v) => !v)}
-          >
-            <Icon n="note" size={12} />
-            With Notes Only
-          </button>
+
+          <div className="row wrap-row">
+            <button
+              className="btn btn--sm"
+              aria-pressed={onlyHot}
+              onClick={() => setOnlyHot((v) => !v)}
+            >
+              <Icon n="flame" size={12} />
+              Hot Topics Only ({Object.keys(HOT_TOPICS).length})
+            </button>
+            <button
+              className="btn btn--sm"
+              aria-pressed={onlyNotes}
+              onClick={() => setOnlyNotes((v) => !v)}
+            >
+              <Icon n="note" size={12} />
+              With Notes
+            </button>
+          </div>
         </div>
 
         <div className="toolbar">
@@ -767,7 +1150,7 @@ function Syllabus({ state, setState, focusUnitId, onClearFocusUnit }) {
               className="field"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search any topic (e.g., Banker's Algorithm, BCNF, Seeds Act, Flutter)..."
+              placeholder="Search topic or exam tip (e.g., Banker's Algorithm, BCNF, Seeds Act, chmod)..."
               aria-label="Search syllabus topics"
             />
           </label>
@@ -800,6 +1183,7 @@ function Syllabus({ state, setState, focusUnitId, onClearFocusUnit }) {
         {filteredUnits.map((u) => {
           const isOpen = openUnits.has(u.id) || isFiltering;
           const done = u.topics.filter((t) => isDone(statusOf(t.id))).length;
+          const hotCount = u.topics.filter((t) => Boolean(HOT_TOPICS[t.id])).length;
           const pct = pctOf(done, u.topics.length);
 
           return (
@@ -818,6 +1202,9 @@ function Syllabus({ state, setState, focusUnitId, onClearFocusUnit }) {
                   {u.code}
                 </span>
                 <span className="unit-head__title">{u.name}</span>
+                {hotCount > 0 && (
+                  <span className="hot-count hide-sm num">{hotCount} hot</span>
+                )}
                 <span className="muted small num">
                   {done}/{u.topics.length}
                 </span>
@@ -843,14 +1230,28 @@ function Syllabus({ state, setState, focusUnitId, onClearFocusUnit }) {
                       const note = state.notes[t.id] || '';
                       const hasNote = note.trim().length > 0;
                       const showNote = openNotes.has(t.id);
+                      const hotTip = HOT_TOPICS[t.id];
 
                       return (
                         <div key={t.id} className="topic-row">
                           <div className="topic-row__main">
-                            <span className="topic-title" data-status={st}>
-                              {st === 'Mastered' && <Icon n="check" size={14} />}
-                              <span>{t.title}</span>
-                            </span>
+                            <div className="topic-info">
+                              <span className="topic-title" data-status={st}>
+                                {st === 'Mastered' && <Icon n="check" size={14} />}
+                                <span>{t.title}</span>
+                                {hotTip && (
+                                  <span className="hot-badge">
+                                    <Icon n="flame" size={11} />
+                                    HOT
+                                  </span>
+                                )}
+                              </span>
+                              {hotTip && (
+                                <p className="topic-tip small muted">
+                                  <strong>Exam Focus:</strong> {hotTip}
+                                </p>
+                              )}
+                            </div>
 
                             <div className="row">
                               <button
@@ -896,7 +1297,189 @@ function Syllabus({ state, setState, focusUnitId, onClearFocusUnit }) {
   );
 }
 
-/* ───────── View 3: Mock Test Lab ───────── */
+/* ───────── View 3: PYQ & Question Pattern Guide ───────── */
+function PyqPatternView({ onJumpHotTopics }) {
+  const [selectedAnswers, setSelectedAnswers] = useState({});
+
+  const pickOption = (qId, idx) => {
+    setSelectedAnswers((prev) => ({ ...prev, [qId]: idx }));
+  };
+
+  const resetQuiz = () => setSelectedAnswers({});
+
+  const answeredCount = Object.keys(selectedAnswers).length;
+  const correctCount = SAMPLE_PRACTICE_QS.filter(
+    (q) => selectedAnswers[q.id] === q.answer
+  ).length;
+
+  return (
+    <div className="stack">
+      <div className="row between wrap-row">
+        <div>
+          <p className="kicker">Exam Intelligence · Question Archetypes & Weightage</p>
+          <h1>PYQ & Question Pattern Guide</h1>
+        </div>
+        <button className="btn btn--accent btn--sm" onClick={onJumpHotTopics}>
+          <Icon n="flame" size={13} />
+          Filter Hot Topics in Syllabus
+        </button>
+      </div>
+
+      {/* Honest Data Transparency Notice */}
+      <div className="card notice-box">
+        <Icon n="alert" size={16} />
+        <div className="small">
+          <strong>Accuracy Note on PYQs:</strong> ASRB CCE 2026 introduces a unified T-3/T-4 IT
+          syllabus (including modern topics like Flutter/React Native, Transformers & LLMs), so
+          exact past papers for this exact 2026 IT Mains syllabus are not yet published. The
+          question archetypes and priority tiers below are compiled from{' '}
+          <strong>verified ASRB/ICAR CBT trends</strong> (ARS/NET Prelims, IARI Technical T-1) and{' '}
+          <strong>comparable Govt. IT Officer CBTs</strong> (NIC STA/Scientist-B, NIELIT, ISRO CS).
+        </div>
+      </div>
+
+      {/* Stage 1 & Stage 2 Question Archetypes */}
+      <section className="grid grid--2 planner-grid">
+        {QUESTION_ARCHETYPES.map((group) => (
+          <div key={group.stage} className="card stack stack--tight" data-stage={group.stage}>
+            <div className="row between wrap-row">
+              <h2>{group.title}</h2>
+              <span className="tag num" data-stage={group.stage}>
+                {group.pace}
+              </span>
+            </div>
+
+            <div className="archetype-list">
+              {group.items.map((item) => (
+                <div key={item.type} className="archetype-item">
+                  <div className="row between wrap-row">
+                    <strong>{item.type}</strong>
+                    <span className="muted small num">{item.share}</span>
+                  </div>
+                  <p className="muted small">{item.pattern}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* Priority & Negative-Marking Trap Matrix */}
+      <section className="card">
+        <div>
+          <p className="kicker">Preparation ROI & Common Mistakes</p>
+          <h2>Subject Priority Matrix & Traps</h2>
+        </div>
+
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Module Cluster</th>
+                <th>Priority Tier</th>
+                <th>Highest-Yield Subtopics</th>
+                <th>Common −1 / −0.25 Traps</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PRIORITY_MATRIX.map((row) => (
+                <tr key={row.module}>
+                  <td>
+                    <strong>{row.module}</strong>
+                  </td>
+                  <td>
+                    <span
+                      className="tag"
+                      data-stage={row.tier.startsWith('Tier 1') ? 'mains' : 'prelims'}
+                    >
+                      {row.tier}
+                    </span>
+                  </td>
+                  <td className="small">{row.focus}</td>
+                  <td className="small muted">{row.trap}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Interactive Representative Sample Questions */}
+      <section className="card stack stack--tight">
+        <div className="row between wrap-row">
+          <div>
+            <p className="kicker">Illustrative Practice Samples (Not Official Past Papers)</p>
+            <h2>Test Yourself on Expected Question Styles</h2>
+          </div>
+          <div className="row">
+            <span className="tag num" data-stage="mains">
+              Score: {correctCount}/{answeredCount || SAMPLE_PRACTICE_QS.length}
+            </span>
+            {answeredCount > 0 && (
+              <button className="btn btn--sm" onClick={resetQuiz}>
+                <Icon n="reset" size={12} />
+                Retry
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid--2 planner-grid">
+          {SAMPLE_PRACTICE_QS.map((item, qIdx) => {
+            const picked = selectedAnswers[item.id];
+            const revealed = picked !== undefined;
+            return (
+              <article key={item.id} className="sample-q" data-stage={item.stage}>
+                <div className="row between">
+                  <span className="kicker">
+                    Q{qIdx + 1} · {item.unit}
+                  </span>
+                  <span className="tag" data-stage={item.stage}>
+                    {item.stage === 'mains' ? 'Mains +3/−1' : 'Prelims +1/−0.25'}
+                  </span>
+                </div>
+
+                <p className="sample-q__text">{item.q}</p>
+
+                <div className="sample-q__opts">
+                  {item.options.map((opt, idx) => {
+                    let stateAttr = 'idle';
+                    if (revealed) {
+                      if (idx === item.answer) stateAttr = 'correct';
+                      else if (idx === picked) stateAttr = 'wrong';
+                    }
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        className="opt-btn"
+                        data-state={stateAttr}
+                        disabled={revealed}
+                        onClick={() => pickOption(item.id, idx)}
+                      >
+                        <span className="opt-btn__key num">{String.fromCharCode(65 + idx)}</span>
+                        <span>{opt}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {revealed && (
+                  <p className="sample-q__exp small">
+                    <strong>{picked === item.answer ? 'Correct:' : 'Explanation:'}</strong>{' '}
+                    {item.explanation}
+                  </p>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ───────── View 4: Mock Test Lab ───────── */
 const blankMock = (mode) => ({
   mode,
   title: '',
@@ -1008,7 +1591,9 @@ function Mocks({ state, setState, notify, theme }) {
         </div>
         <div className="card stat-mini">
           <span className="kicker">Overall Accuracy</span>
-          <strong className="serif num">{summary.avgAcc !== null ? `${summary.avgAcc}%` : '—'}</strong>
+          <strong className="serif num">
+            {summary.avgAcc !== null ? `${summary.avgAcc}%` : '—'}
+          </strong>
         </div>
       </section>
 
@@ -1273,7 +1858,7 @@ function Mocks({ state, setState, notify, theme }) {
   );
 }
 
-/* ───────── View 4: 8-Week Study Planner ───────── */
+/* ───────── View 5: 8-Week Study Planner ───────── */
 function Planner({ state, setState, notify }) {
   const [drafts, setDrafts] = useState({});
   const [stageFilter, setStageFilter] = useState('all');
@@ -1459,6 +2044,7 @@ export default function App() {
   const [state, setState] = useState(loadSavedState);
   const [tab, setTab] = useState('overview');
   const [focusUnitId, setFocusUnitId] = useState(null);
+  const [jumpHotOnly, setJumpHotOnly] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
 
@@ -1489,7 +2075,7 @@ export default function App() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  // Keyboard shortcuts: 1-4 to switch views when not typing in an input
+  // Keyboard shortcuts: 1-5 to switch views when not typing in an input
   useEffect(() => {
     const onKey = (e) => {
       const tag = e.target?.tagName;
@@ -1509,22 +2095,46 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(null), opts.onAction ? 4500 : 2800);
   }, []);
 
-  const handlePomoComplete = useCallback(
-    (isStudy, tag) => {
-      if (isStudy) {
-        setState((s) => ({ ...s, pomodoroSessions: s.pomodoroSessions + 1 }));
-        notify(`Completed focus block: ${tag} (+1 logged).`);
-      } else {
-        notify('Break finished. Ready for your next deep-work block.');
-      }
+  const handleSaveStudySession = useCallback(
+    (seconds, tag) => {
+      const entry = {
+        id: `log-${Date.now()}`,
+        date: todayISO(),
+        tag,
+        seconds,
+      };
+      setState((s) => ({
+        ...s,
+        studyLogs: [...s.studyLogs, entry],
+      }));
+      notify(`Saved ${fmtDurationShort(seconds)} · ${tag}`);
     },
     [notify]
   );
 
-  const pomo = usePomodoro(handlePomoComplete);
+  const handleDeleteStudyLog = useCallback(
+    (id) => {
+      setState((s) => {
+        const snapshot = s.studyLogs;
+        notify('Study session deleted.', {
+          actionLabel: 'Undo',
+          onAction: () => setState((cur) => ({ ...cur, studyLogs: snapshot })),
+        });
+        return { ...s, studyLogs: s.studyLogs.filter((l) => l.id !== id) };
+      });
+    },
+    [notify]
+  );
+
+  const stopwatch = useStopwatch(handleSaveStudySession);
 
   const handleJumpUnit = useCallback((unitId) => {
     setFocusUnitId(unitId);
+    setTab('syllabus');
+  }, []);
+
+  const handleJumpHotTopics = useCallback(() => {
+    setJumpHotOnly(true);
     setTab('syllabus');
   }, []);
 
@@ -1565,7 +2175,7 @@ export default function App() {
         onImport={importJson}
         theme={theme}
         onTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        pomo={pomo}
+        stopwatch={stopwatch}
       />
 
       <AnimatePresence mode="wait">
@@ -1582,8 +2192,10 @@ export default function App() {
               state={state}
               setTab={setTab}
               onJumpUnit={handleJumpUnit}
+              onJumpHotTopics={handleJumpHotTopics}
               theme={theme}
-              pomo={pomo}
+              stopwatch={stopwatch}
+              onDeleteLog={handleDeleteStudyLog}
             />
           )}
           {tab === 'syllabus' && (
@@ -1591,9 +2203,12 @@ export default function App() {
               state={state}
               setState={setState}
               focusUnitId={focusUnitId}
+              initialHotOnly={jumpHotOnly}
               onClearFocusUnit={() => setFocusUnitId(null)}
+              onClearHotOnly={() => setJumpHotOnly(false)}
             />
           )}
+          {tab === 'pyq' && <PyqPatternView onJumpHotTopics={handleJumpHotTopics} />}
           {tab === 'mocks' && (
             <Mocks state={state} setState={setState} notify={notify} theme={theme} />
           )}
@@ -1605,7 +2220,7 @@ export default function App() {
         <span className="muted small">
           ASRB ICAR CCE 2026 · Information Technology Prep Workspace · Saved locally in browser
         </span>
-        <span className="muted small hide-sm">Shortcuts: Press 1–4 to switch sections</span>
+        <span className="muted small hide-sm">Shortcuts: Press 1–5 to switch tabs</span>
       </footer>
 
       <AnimatePresence>
