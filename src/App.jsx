@@ -18,6 +18,11 @@ import {
   Line,
   CartesianGrid,
   Cell,
+  RadarChart,
+  Radar,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
 } from 'recharts';
 import './App.css';
 import {
@@ -34,12 +39,12 @@ const THEME_KEY = `${STORAGE_KEY}_theme`;
 
 const getChartTheme = (theme) => {
   const isLight = theme === 'light';
-  const fg = isLight ? '#141413' : '#F2F0E9';
-  const bg = isLight ? '#F6F4EE' : '#0F0F0E';
-  const accent = isLight ? '#0b3584' : '#12A874';
-  const line = isLight ? 'rgba(20, 20, 19, 0.12)' : 'rgba(242, 240, 233, 0.12)';
-  const mute = isLight ? 'rgba(20, 20, 19, 0.58)' : 'rgba(242, 240, 233, 0.58)';
-  const hover = isLight ? 'rgba(20, 20, 19, 0.04)' : 'rgba(242, 240, 233, 0.04)';
+  const fg = isLight ? '#0A0C18' : '#F3F4F8';
+  const bg = isLight ? '#FFFFFF' : '#12151E';
+  const accent = isLight ? '#2747F0' : '#6E8BFF';
+  const line = isLight ? 'rgba(10, 12, 24, 0.10)' : 'rgba(255, 255, 255, 0.10)';
+  const mute = isLight ? 'rgba(10, 12, 24, 0.60)' : 'rgba(243, 244, 248, 0.60)';
+  const hover = isLight ? 'rgba(10, 12, 24, 0.04)' : 'rgba(255, 255, 255, 0.05)';
 
   return {
     fg,
@@ -47,12 +52,13 @@ const getChartTheme = (theme) => {
     accent,
     line,
     mute,
+    hover,
     axis: { tick: { fill: mute, fontSize: 11 }, stroke: line, tickLine: false },
     tooltip: {
       contentStyle: {
         background: bg,
         border: `1px solid ${line}`,
-        borderRadius: 6,
+        borderRadius: 12,
         fontSize: 12,
         padding: '10px 12px',
       },
@@ -82,18 +88,21 @@ const FOCUS_TAGS = [
 const EXAM_STAGES = [
   {
     stage: 'prelims',
+    kicker: 'Stage 01 · Screening',
     title: 'Preliminary CBT',
     metric: '100 Qs · 100 Marks · 60 Min',
     detail: '+1 / −0.25 marking. Qualifying only (1:15 shortlist ratio).',
   },
   {
     stage: 'mains',
+    kicker: 'Stage 02 · Merit Decider',
     title: 'IT Mains CBT',
     metric: '100 Qs · 300 Marks · 120 Min',
     detail: '+3 / −1 marking. Accounts for 100% of final merit ranking.',
   },
   {
     stage: 'final',
+    kicker: 'Stage 03 · Appointment',
     title: 'No Interview',
     metric: 'Direct DV & Medical',
     detail: 'Pay Level 5 (T-3 Institutes) & Level 6 (T-4 KVKs) by ICAR.',
@@ -544,6 +553,432 @@ function useStopwatch(onSaveSession) {
   return { running, elapsed, tag, setTag, startOrPause, finishAndSave, reset };
 }
 
+function useNarrow(px = 720) {
+  const query = `(max-width: ${px}px)`;
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(query).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = (e) => setNarrow(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [query]);
+  return narrow;
+}
+
+/* ───────── Mastery Atlas: advanced syllabus chart ───────── */
+
+// Status segments, left → right. The first status (Not Started) is the empty track.
+const MASTERY_SERIES = (() => {
+  const first = STATUS_LIST[0];
+  const lead = ['Mastered', 'Revised'].filter((s) => STATUS_LIST.includes(s));
+  const rest = STATUS_LIST.filter((s) => s !== first && !lead.includes(s));
+  return [...lead, ...rest].map((status, i) => ({
+    status,
+    key: `s${i}`,
+    tone: status === 'Mastered' ? 1 : status === 'Revised' ? 0.6 : 0.3,
+  }));
+})();
+
+const MASTERY_STAGES = [
+  ['all', 'All'],
+  ['prelims', 'Prelims'],
+  ['mains', 'IT Mains'],
+];
+
+const MASTERY_SORTS = [
+  ['order', 'Syllabus'],
+  ['weak', 'Weakest first'],
+  ['strong', 'Strongest first'],
+];
+
+function buildMasteryRows(statuses) {
+  return SYLLABUS_DATA.map((u) => {
+    const counts = STATUS_LIST.reduce((acc, s) => ({ ...acc, [s]: 0 }), {});
+    let hotDone = 0;
+    let hotTotal = 0;
+    let done = 0;
+
+    u.topics.forEach((t) => {
+      const st = statuses[t.id] || STATUS_LIST[0];
+      if (st in counts) counts[st] += 1;
+      if (isDone(st)) done += 1;
+      if (HOT_TOPICS[t.id]) {
+        hotTotal += 1;
+        if (isDone(st)) hotDone += 1;
+      }
+    });
+
+    const total = u.topics.length;
+    const row = {
+      id: u.id,
+      name: u.shortName,
+      full: u.name,
+      stage: u.stage,
+      total,
+      done,
+      pct: pctOf(done, total),
+      counts,
+      hotDone,
+      hotTotal,
+      hotPct: pctOf(hotDone, hotTotal),
+    };
+    // un-rounded share so every stacked bar adds up to its real width
+    MASTERY_SERIES.forEach((s) => {
+      row[s.key] = total ? ((counts[s.status] || 0) / total) * 100 : 0;
+    });
+    return row;
+  });
+}
+
+const stageVar = (stage) => (stage === 'mains' ? 'var(--accent)' : 'var(--fg)');
+
+/* Tooltip: full status breakdown + hot-topic coverage */
+function MasteryTip({ active, payload }) {
+  const r = payload?.[0]?.payload;
+  if (!active || !r) return null;
+
+  return (
+    <div className="mc-tip">
+      <div className="mc-tip__head">
+        <strong>{r.full}</strong>
+        <span className="tag" data-stage={r.stage}>
+          {r.stage === 'mains' ? 'IT Mains' : 'Prelims'}
+        </span>
+      </div>
+
+      <ul>
+        {MASTERY_SERIES.map((s) => (
+          <li key={s.key}>
+            <i className="swatch" style={{ background: stageVar(r.stage), opacity: s.tone }} />
+            {s.status}
+            <b>{r.counts[s.status] || 0}</b>
+          </li>
+        ))}
+        <li>
+          <i className="swatch" style={{ background: 'var(--line-strong)' }} />
+          {STATUS_LIST[0]}
+          <b>{r.counts[STATUS_LIST[0]] || 0}</b>
+        </li>
+      </ul>
+
+      <div className="mc-tip__foot">
+        <span>
+          Ready <b className="num">{r.pct}%</b>
+        </span>
+        <span className="mc-tip__hot">
+          Hot topics{' '}
+          <b className="num">
+            {r.hotDone}/{r.hotTotal}
+          </b>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* Two-line row label on the Y axis: name, then "done/total  pct%" */
+function MasteryTick({ x, y, payload, rowMap, chart, narrow, onPick }) {
+  const r = rowMap[payload?.value];
+  if (!r) return null;
+
+  return (
+    <g className="mc-tick" transform={`translate(${x},${y})`} onClick={() => onPick(r.id)}>
+      <text
+        className="mc-tick__name"
+        x={-12}
+        y={-3}
+        textAnchor="end"
+        fill={chart.fg}
+        fontSize={narrow ? 11 : 12.5}
+        fontWeight={600}
+      >
+        {r.name}
+      </text>
+      <text x={-12} y={12} textAnchor="end" fontSize={11}>
+        <tspan fill={chart.mute}>
+          {r.done}/{r.total}
+        </tspan>
+        <tspan dx={8} fill={r.stage === 'mains' ? chart.accent : chart.fg} fontWeight={600}>
+          {r.pct}%
+        </tspan>
+      </text>
+    </g>
+  );
+}
+
+function MasteryChart({ statuses, theme, onJumpUnit }) {
+  const chart = getChartTheme(theme);
+  const warm = theme === 'light' ? '#C2410C' : '#FF9A5C';
+  const narrow = useNarrow();
+
+  const [view, setView] = useState('bars');
+  const [stage, setStage] = useState('all');
+  const [sort, setSort] = useState('order');
+
+  const base = useMemo(
+    () => buildMasteryRows(statuses).filter((r) => stage === 'all' || r.stage === stage),
+    [statuses, stage]
+  );
+
+  const rows = useMemo(() => {
+    if (sort === 'weak') return [...base].sort((a, b) => a.pct - b.pct);
+    if (sort === 'strong') return [...base].sort((a, b) => b.pct - a.pct);
+    return base;
+  }, [base, sort]);
+
+  const rowMap = useMemo(() => Object.fromEntries(rows.map((r) => [r.id, r])), [rows]);
+
+  const insight = useMemo(() => {
+    const pending = (r) => r.hotTotal - r.hotDone;
+    const weakest =
+      [...base].sort((a, b) => a.pct - b.pct || pending(b) - pending(a))[0] || null;
+    const quickWin =
+      [...base].filter((r) => r.pct > 0 && r.pct < 100).sort((a, b) => b.pct - a.pct)[0] || null;
+    const hotLeft = base.reduce((sum, r) => sum + pending(r), 0);
+    const hotTop = [...base].sort((a, b) => pending(b) - pending(a))[0] || null;
+    return { weakest, quickWin, hotLeft, hotTop: hotTop && pending(hotTop) > 0 ? hotTop : null };
+  }, [base]);
+
+  const pick = (id) => {
+    if (id) onJumpUnit(id);
+  };
+
+  const height =
+    view === 'bars' ? Math.max(240, rows.length * 40 + 28) : narrow ? 340 : 430;
+
+  return (
+    <section className="card mc">
+      <div className="row between wrap-row">
+        <div>
+          <p className="kicker">{rows.length} modules · click a row to open it in Syllabus</p>
+          <h2>Syllabus mastery</h2>
+        </div>
+        <div className="seg" role="group" aria-label="Chart type">
+          {[
+            ['bars', 'Breakdown'],
+            ['radar', 'Radar'],
+          ].map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Insight tiles: where to spend the next hour */}
+      <div className="mc-insights">
+        <button
+          type="button"
+          className="mc-insight"
+          disabled={!insight.weakest}
+          onClick={() => pick(insight.weakest?.id)}
+        >
+          <span className="kicker">Weakest module</span>
+          <strong>{insight.weakest?.name ?? '—'}</strong>
+          <span className="muted small num">
+            {insight.weakest ? `${insight.weakest.pct}% ready` : 'No data'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="mc-insight"
+          disabled={!insight.quickWin}
+          onClick={() => pick(insight.quickWin?.id)}
+        >
+          <span className="kicker">Closest to done</span>
+          <strong>{insight.quickWin?.name ?? '—'}</strong>
+          <span className="muted small num">
+            {insight.quickWin
+              ? `${insight.quickWin.total - insight.quickWin.done} topics left`
+              : 'Finish a few topics first'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="mc-insight mc-insight--hot"
+          disabled={!insight.hotTop}
+          onClick={() => pick(insight.hotTop?.id)}
+        >
+          <span className="kicker">Hot topics pending</span>
+          <strong className="num">{insight.hotLeft}</strong>
+          <span className="muted small">
+            {insight.hotTop ? `Most in ${insight.hotTop.name}` : 'All covered'}
+          </span>
+        </button>
+      </div>
+
+      <div className="mc-tools">
+        <div className="seg" role="group" aria-label="Stage filter">
+          {MASTERY_STAGES.map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={stage === id} onClick={() => setStage(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {view === 'bars' && (
+          <div className="seg" role="group" aria-label="Sort order">
+            {MASTERY_SORTS.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={sort === id} onClick={() => setSort(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="legend small muted mc-legend">
+        {view === 'bars' ? (
+          <>
+            {MASTERY_SERIES.map((s) => (
+              <span key={s.key}>
+                <i className="swatch" style={{ background: 'var(--fg)', opacity: s.tone }} />
+                {s.status}
+              </span>
+            ))}
+            <span>
+              <i className="swatch" data-stage="prelims" />
+              Prelims
+            </span>
+            <span>
+              <i className="swatch" data-stage="mains" />
+              IT Mains
+            </span>
+          </>
+        ) : (
+          <>
+            <span>
+              <i className="swatch" style={{ background: chart.accent }} />
+              Mastery
+            </span>
+            <span>
+              <i className="swatch" style={{ background: warm }} />
+              Hot-topic coverage
+            </span>
+          </>
+        )}
+      </div>
+
+      <motion.div
+        key={`${view}-${stage}-${sort}`}
+        className="mc-chart"
+        data-view={view}
+        style={{ height }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.2 }}
+      >
+        <ResponsiveContainer width="100%" height="100%">
+          {view === 'bars' ? (
+            <BarChart
+              data={rows}
+              layout="vertical"
+              margin={{ top: 4, right: 12, left: 0, bottom: 4 }}
+              barCategoryGap={10}
+              onClick={(ev) => pick(ev?.activePayload?.[0]?.payload?.id ?? ev?.activeLabel)}
+            >
+              <CartesianGrid stroke={chart.line} strokeDasharray="2 4" horizontal={false} />
+              <XAxis
+                type="number"
+                domain={[0, 100]}
+                ticks={[0, 25, 50, 75, 100]}
+                unit="%"
+                {...chart.axis}
+              />
+              <YAxis
+                type="category"
+                dataKey="id"
+                width={narrow ? 128 : 172}
+                interval={0}
+                axisLine={false}
+                tickLine={false}
+                tick={(p) => (
+                  <MasteryTick {...p} rowMap={rowMap} chart={chart} narrow={narrow} onPick={pick} />
+                )}
+              />
+              <Tooltip
+                cursor={{ fill: chart.hover, radius: 10 }}
+                wrapperStyle={{ outline: 'none', zIndex: 20 }}
+                content={<MasteryTip />}
+              />
+
+              {MASTERY_SERIES.map((s, i) => (
+                <Bar
+                  key={s.key}
+                  dataKey={s.key}
+                  name={s.status}
+                  stackId="mastery"
+                  barSize={16}
+                  radius={3}
+                  background={i === 0 ? { fill: chart.line, radius: 4 } : undefined}
+                  animationDuration={800}
+                  animationEasing="ease-out"
+                >
+                  {rows.map((r) => (
+                    <Cell
+                      key={r.id}
+                      fill={r.stage === 'mains' ? chart.accent : chart.fg}
+                      fillOpacity={s.tone}
+                    />
+                  ))}
+                </Bar>
+              ))}
+            </BarChart>
+          ) : (
+            <RadarChart data={rows} outerRadius="72%">
+              <PolarGrid stroke={chart.line} />
+              <PolarAngleAxis
+                dataKey="name"
+                tick={{ fill: chart.mute, fontSize: narrow ? 9.5 : 11 }}
+              />
+              <PolarRadiusAxis
+                angle={90}
+                domain={[0, 100]}
+                tickCount={5}
+                axisLine={false}
+                tick={{ fill: chart.mute, fontSize: 10 }}
+              />
+              <Radar
+                name="Mastery"
+                dataKey="pct"
+                stroke={chart.accent}
+                fill={chart.accent}
+                fillOpacity={0.2}
+                strokeWidth={2}
+                dot={{ r: 3, fill: chart.accent }}
+                animationDuration={800}
+              />
+              <Radar
+                name="Hot topics"
+                dataKey="hotPct"
+                stroke={warm}
+                fill="none"
+                strokeWidth={1.8}
+                strokeDasharray="4 3"
+                animationDuration={800}
+              />
+              <Tooltip wrapperStyle={{ outline: 'none', zIndex: 20 }} content={<MasteryTip />} />
+            </RadarChart>
+          )}
+        </ResponsiveContainer>
+      </motion.div>
+
+      {/* screen-reader summary of the chart */}
+      <ul className="sr">
+        {rows.map((r) => (
+          <li key={r.id}>
+            {r.full}: {r.pct}% complete, {r.done} of {r.total} topics
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /* ───────── Header Component ───────── */
 function Header({ tab, setTab, onExport, onImport, theme, onTheme, stopwatch }) {
   const c = useCountdown(PRELIMS_TARGET_ISO);
@@ -764,8 +1199,6 @@ function StudyStopwatchCard({ studyLogs, stopwatch, onDeleteLog }) {
 
 /* ───────── View 1: Overview ───────── */
 function Overview({ state, setTab, onJumpUnit, onJumpHotTopics, theme, stopwatch, onDeleteLog }) {
-  const chart = getChartTheme(theme);
-
   const modules = useMemo(
     () =>
       SYLLABUS_DATA.map((u) => {
@@ -875,56 +1308,9 @@ function Overview({ state, setTab, onJumpUnit, onJumpHotTopics, theme, stopwatch
         </div>
       </section>
 
-      {/* Chart + Open-Ended Stopwatch Bento */}
+      {/* Mastery chart + Open-Ended Stopwatch Bento */}
       <section className="split">
-        <div className="card">
-          <div className="row between wrap-row">
-            <div>
-              <p className="kicker">14 Official Modules · Click any bar to inspect</p>
-              <h2>Syllabus Mastery Breakdown</h2>
-            </div>
-            <div className="legend small muted">
-              <span>
-                <i className="swatch" data-stage="prelims" />
-                Prelims (4)
-              </span>
-              <span>
-                <i className="swatch" data-stage="mains" />
-                IT Mains (10)
-              </span>
-            </div>
-          </div>
-
-          <div className="chart chart--tall">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={modules}
-                layout="vertical"
-                margin={{ top: 6, right: 24, left: 6, bottom: 4 }}
-                onClick={(ev) => {
-                  const id = ev?.activePayload?.[0]?.payload?.id;
-                  if (id) onJumpUnit(id);
-                }}
-              >
-                <CartesianGrid stroke={chart.line} strokeDasharray="2 4" horizontal={false} />
-                <XAxis type="number" domain={[0, 100]} unit="%" {...chart.axis} />
-                <YAxis type="category" dataKey="name" width={126} {...chart.axis} />
-                <Tooltip
-                  {...chart.tooltip}
-                  formatter={(v, _, p) => [
-                    `${v}% (${p.payload.done}/${p.payload.total} topics)`,
-                    p.payload.full,
-                  ]}
-                />
-                <Bar dataKey="pct" barSize={14} radius={[0, 3, 3, 0]} style={{ cursor: 'pointer' }}>
-                  {modules.map((m) => (
-                    <Cell key={m.id} fill={m.stage === 'mains' ? chart.accent : chart.fg} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+        <MasteryChart statuses={state.statuses} theme={theme} onJumpUnit={onJumpUnit} />
 
         <StudyStopwatchCard
           studyLogs={state.studyLogs}
@@ -1008,7 +1394,7 @@ function Syllabus({
   }, [initialHotOnly, onClearHotOnly]);
 
   useEffect(() => {
-    if (!focusUnitId) return;
+    if (!focusUnitId) return undefined;
     setStage('all');
     setStatus('all');
     setOnlyHot(false);
@@ -1548,6 +1934,7 @@ function Mocks({ state, setState, notify, theme }) {
     setState((s) => ({ ...s, mocks: [...s.mocks, entry] }));
     setForm((prev) => ({ ...blankMock(prev.mode), date: prev.date }));
     notify(`Saved mock: ${live.net}/${live.max} (${live.pct}%)`);
+    return undefined;
   };
 
   const handleDelete = (id) => {
@@ -2043,6 +2430,7 @@ export default function App() {
   const [jumpHotOnly, setJumpHotOnly] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const stateRef = useRef(state);
 
   const [theme, setTheme] = useState(() => {
     try {
@@ -2062,6 +2450,7 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    stateRef.current = state;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -2108,15 +2497,21 @@ export default function App() {
     [notify]
   );
 
+  // Side effects (toast) stay outside the state updater so they never run twice.
   const handleDeleteStudyLog = useCallback(
     (id) => {
-      setState((s) => {
-        const snapshot = s.studyLogs;
-        notify('Study session deleted.', {
-          actionLabel: 'Undo',
-          onAction: () => setState((cur) => ({ ...cur, studyLogs: snapshot })),
-        });
-        return { ...s, studyLogs: s.studyLogs.filter((l) => l.id !== id) };
+      const removed = stateRef.current.studyLogs.find((l) => l.id === id);
+      if (!removed) return;
+      setState((s) => ({ ...s, studyLogs: s.studyLogs.filter((l) => l.id !== id) }));
+      notify('Study session deleted.', {
+        actionLabel: 'Undo',
+        onAction: () =>
+          setState((cur) => ({
+            ...cur,
+            studyLogs: [...cur.studyLogs, removed].sort((a, b) =>
+              String(a.id).localeCompare(String(b.id))
+            ),
+          })),
       });
     },
     [notify]
