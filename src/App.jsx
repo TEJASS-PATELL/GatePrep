@@ -82,21 +82,18 @@ const FOCUS_TAGS = [
 const EXAM_STAGES = [
   {
     stage: 'prelims',
-    kicker: 'Stage 01 · Screening',
     title: 'Preliminary CBT',
     metric: '100 Qs · 100 Marks · 60 Min',
     detail: '+1 / −0.25 marking. Qualifying only (1:15 shortlist ratio).',
   },
   {
     stage: 'mains',
-    kicker: 'Stage 02 · Merit Decider',
     title: 'IT Mains CBT',
     metric: '100 Qs · 300 Marks · 120 Min',
     detail: '+3 / −1 marking. Accounts for 100% of final merit ranking.',
   },
   {
     stage: 'final',
-    kicker: 'Stage 03 · Appointment',
     title: 'No Interview',
     metric: 'Direct DV & Medical',
     detail: 'Pay Level 5 (T-3 Institutes) & Level 6 (T-4 KVKs) by ICAR.',
@@ -1715,7 +1712,6 @@ function Mocks({ state, setState, notify, theme }) {
               {[
                 ['UR 30%', 30],
                 ['OBC/EWS 25%', 25],
-                ['SC/ST 20%', 20],
               ].map(([label, minPct]) => (
                 <span key={label} className="tag" data-pass={live.pct >= minPct}>
                   {label} · {live.pct >= minPct ? 'Pass' : 'Below'}
@@ -2215,8 +2211,6 @@ export default function App() {
           {tab === 'planner' && <Planner state={state} setState={setState} notify={notify} />}
         </motion.main>
       </AnimatePresence>
-
-      
 
       <AnimatePresence>
         {toast && (
