@@ -1492,6 +1492,14 @@ output.field {
     display: none !important;
   }
 
+  .masthead__bar {
+    align-items: flex-start;
+  }
+
+  .masthead__bar > .row {
+    max-width: 55%;
+  }
+
   .page {
     padding-block: 20px 96px;
   }

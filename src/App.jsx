@@ -24,7 +24,6 @@ import {
   PolarAngleAxis,
   PolarRadiusAxis,
 } from 'recharts';
-import './App.css';
 import {
   STATUS_LIST,
   SYLLABUS_DATA,
@@ -404,7 +403,13 @@ const ProgressBar = ({ pct }) => (
 const isDone = (status) => status === 'Revised' || status === 'Mastered';
 const pctOf = (done, total) => (total ? Math.round((done / total) * 100) : 0);
 const clamp = (val, min = 0, max = 100) => Math.max(min, Math.min(max, Number(val) || 0));
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
 const fmtStopwatch = (totalSecs) => {
   const s = Math.max(0, Math.floor(totalSecs));
@@ -1369,35 +1374,19 @@ function Syllabus({
   focusUnitId,
   initialHotOnly,
   onClearFocusUnit,
-  onClearHotOnly,
 }) {
   const [stage, setStage] = useState('all');
   const [status, setStatus] = useState('all');
-  const [onlyHot, setOnlyHot] = useState(false);
+  const [onlyHot, setOnlyHot] = useState(() => Boolean(initialHotOnly));
   const [onlyNotes, setOnlyNotes] = useState(false);
   const [query, setQuery] = useState('');
-  const [openUnits, setOpenUnits] = useState(() => new Set(['pre-4', 'm-1']));
+  const [openUnits, setOpenUnits] = useState(() =>
+    focusUnitId ? new Set(['pre-4', 'm-1', focusUnitId]) : new Set(['pre-4', 'm-1'])
+  );
   const [openNotes, setOpenNotes] = useState(() => new Set());
 
   useEffect(() => {
-    if (initialHotOnly) {
-      setStage('all');
-      setStatus('all');
-      setOnlyNotes(false);
-      setQuery('');
-      setOnlyHot(true);
-      onClearHotOnly();
-    }
-  }, [initialHotOnly, onClearHotOnly]);
-
-  useEffect(() => {
     if (!focusUnitId) return undefined;
-    setStage('all');
-    setStatus('all');
-    setOnlyHot(false);
-    setOnlyNotes(false);
-    setQuery('');
-    setOpenUnits((prev) => new Set(prev).add(focusUnitId));
     const timer = setTimeout(() => {
       document.getElementById(`unit-${focusUnitId}`)?.scrollIntoView({
         behavior: 'smooth',
@@ -1909,6 +1898,14 @@ function Mocks({ state, setState, notify, theme }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     const time = Number(form.time) || 0;
+    const correct = Number(form.correct);
+    const wrong = Number(form.wrong);
+    if (!Number.isInteger(correct) || !Number.isInteger(wrong) || correct < 0 || wrong < 0) {
+      return setErr('Correct and Wrong must be whole numbers of 0 or more.');
+    }
+    if (correct > 100 || wrong > 100) {
+      return setErr('Correct or Wrong cannot exceed 100 questions.');
+    }
     if (!form.title.trim()) return setErr('Enter a test name or source.');
     if (live.attempted < 1 || live.attempted > 100) {
       return setErr('Correct + Wrong must be between 1 and 100.');
@@ -2534,7 +2531,7 @@ export default function App() {
       download: `asrb-icar-it-backup-${todayISO()}.json`,
     });
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify('Progress backup exported as JSON.');
   };
 
@@ -2588,6 +2585,7 @@ export default function App() {
           )}
           {tab === 'syllabus' && (
             <Syllabus
+              key={`${focusUnitId || 'none'}-${jumpHotOnly ? 'hot' : 'all'}`}
               state={state}
               setState={setState}
               focusUnitId={focusUnitId}
