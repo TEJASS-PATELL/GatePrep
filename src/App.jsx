@@ -28,13 +28,47 @@ import {
   STATUS_LIST,
   SYLLABUS_DATA,
   INITIAL_SPRINT_WEEKS,
-  SAMPLE_MOCKS,
   PRELIMS_TARGET_ISO,
   STORAGE_KEY,
 } from './data';
 
 /* ───────── Theme Tokens for Recharts (Synced with App.css) ───────── */
 const THEME_KEY = `${STORAGE_KEY}_theme`;
+const ACTIVE_STUDY_SESSION_KEY = `${STORAGE_KEY}_active_session`;
+const IN_PROGRESS_STATUSES = ['Learning', 'Practicing'];
+const TOPIC_LOOKUP = Object.fromEntries(
+  SYLLABUS_DATA.flatMap((unit) =>
+    unit.topics.map((topic) => [topic.id, { ...topic, unitName: unit.shortName }])
+  )
+);
+
+const readActiveStudySession = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ACTIVE_STUDY_SESSION_KEY) || 'null');
+    return {
+      elapsed: Math.max(0, Number(saved?.elapsed) || 0),
+      tag: FOCUS_TAGS.includes(saved?.tag) ? saved.tag : FOCUS_TAGS[0],
+      topicId: TOPIC_LOOKUP[saved?.topicId] ? saved.topicId : '',
+    };
+  } catch {
+    return { elapsed: 0, tag: FOCUS_TAGS[0], topicId: '' };
+  }
+};
+
+const persistActiveStudySession = (elapsed, tag, topicId) => {
+  try {
+    if (elapsed < 1 && !topicId && tag === FOCUS_TAGS[0]) {
+      localStorage.removeItem(ACTIVE_STUDY_SESSION_KEY);
+      return;
+    }
+    localStorage.setItem(
+      ACTIVE_STUDY_SESSION_KEY,
+      JSON.stringify({ elapsed, tag, topicId })
+    );
+  } catch {
+    /* ignore unavailable storage */
+  }
+};
 
 const getChartTheme = (theme) => {
   const isLight = theme === 'light';
@@ -72,7 +106,7 @@ const getChartTheme = (theme) => {
 const TABS = [
   { id: 'overview', label: 'Overview', icon: 'grid', key: '1' },
   { id: 'syllabus', label: 'Syllabus', icon: 'list', key: '2' },
-  { id: 'pyq', label: 'PYQ & Pattern', icon: 'book', key: '3' },
+  { id: 'pyq', label: 'Practice & Pattern', icon: 'book', key: '3' },
   { id: 'mocks', label: 'Mock Lab', icon: 'chart', key: '4' },
   { id: 'planner', label: '8-Week Plan', icon: 'cal', key: '5' },
 ];
@@ -89,50 +123,53 @@ const EXAM_STAGES = [
     stage: 'prelims',
     title: 'Preliminary CBT',
     metric: '100 Qs · 100 Marks · 60 Min',
-    detail: '+1 / −0.25 marking. Qualifying only (1:15 shortlist ratio).',
+    detail: '+1 / −0.25 marking. Qualifying paper; Mains shortlisting is 1:15, functional-group and category-wise.',
   },
   {
     stage: 'mains',
     title: 'IT Mains CBT',
     metric: '100 Qs · 300 Marks · 120 Min',
-    detail: '+3 / −1 marking. Accounts for 100% of final merit ranking.',
+      detail: '+3 / −1 marking. Final merit is based on Mains performance; no interview.',
   },
   {
     stage: 'final',
-    title: 'No Interview',
-    metric: 'Direct DV & Medical',
-    detail: 'Pay Level 5 (T-3 Institutes) & Level 6 (T-4 KVKs) by ICAR.',
+    title: 'Appointment',
+    metric: 'T-3 Level 5 · T-4 Level 6',
+    detail: 'No interview · document and eligibility verification',
   },
 ];
 
 const PATTERN_ROWS = [
   ['Questions & Marks', '100 MCQs · 100 Marks', '100 IT MCQs · 300 Marks'],
-  ['Duration & Medium', '60 Min · Bilingual (excl. English)', '120 Min · Bilingual (Hindi & English)'],
+  ['Duration & Medium', '60 Min · Hindi/English except General English', '120 Min · medium not specified in notification'],
   ['Marking Scheme', '+1 Correct / −0.25 Wrong', '+3 Correct / −1 Wrong'],
-  ['Merit Weightage', 'Qualifying Only (1:15 ratio)', '100% Final Merit (No Interview)'],
-  ['Min. Qualifying', 'UR 30 · OBC/EWS 25 · SC/ST/PwBD 20', 'UR 90 · OBC/EWS 75 · SC/ST/PwBD 60'],
+  ['Shortlisting / Merit', 'Qualifying only · 1:15 functional-group/category-wise', 'Mains performance · no interview'],
+  ['Minimum Qualifying', 'UR 30% · EWS/OBC 25% · SC/ST/PwBD 20%', 'UR 30% · EWS/OBC 25% · SC/ST/PwBD 20% (out of 300)'],
 ];
 
-/* ───────── High-Yield ("Hot") Topics Map (Keyed by SYLLABUS_DATA topic ID) ───────── */
+/* ───────── Editorial study-focus tags (keyed by syllabus topic ID) ───────── */
 const HOT_TOPICS = {
-  // Prelims High-Yield
-  'p1-1': 'Environment treaties, biodiversity hotspots & national parks appear regularly.',
-  'p1-2': 'Focus on last 6–9 months national schemes, science missions & agri-budget.',
+  // Prelims study focus
+  'p1-1': 'Revise core environment concepts, then connect them to current national and international developments.',
+  'p1-2': 'Maintain a current-affairs review of national events, science missions, schemes and agriculture policy.',
   'p2-1': 'Subject-verb agreement, conditional tenses & active/passive conversions.',
-  'p2-2': 'High-frequency one-word substitutions & idioms are fast 15-second scorers.',
+  'p2-2': 'Practise vocabulary in timed sets; question frequency and solving time vary by paper.',
   'p3-2': 'Ratio, percentage & average shortcuts save crucial seconds in the 60-min CBT.',
-  'p3-3': 'Successive discounts & CI vs SI difference formulas are staple MCQs.',
-  'p3-6': 'Circle chord/tangent theorems & triangle similarity ratios repeat often.',
+  'p3-3': 'Practise successive discounts and compound-versus-simple-interest calculations.',
+  'p3-6': 'Review circle chord/tangent theorems, common tangents and triangle similarity.',
   'p3-7': 'Direct volume & surface-area ratio questions (cone, cylinder, sphere).',
-  'p3-9': '3–5 quick marks from bar/pie percentage comparison—attempt early.',
+  'p3-9': 'Practise reading histograms, frequency polygons, bar diagrams and pie charts.',
   'p4-1': 'Kharif/Rabi seasons, soil orders (Alluvial/Black/Red) & dryland concepts.',
   'p4-4': 'Botanical names, origin centres & MSP/leading producer states.',
   'p4-6': 'Pathogen-to-disease matching (Rice Blast, Wheat Rust, Potato Late Blight).',
   'p4-7': 'Indigenous vs exotic cattle/poultry breeds & common viral/bacterial diseases.',
   'p4-11': 'ICAR headquarters, key institutes (IARI, IVRI, NDRI, NAARM) & KVK mandate.',
-  'p4-12': 'Exact enactment years & objectives of Seeds Act 1966, PPV&FR 2001 & BD Act.',
+  'p4-12': 'Review the named agriculture Acts, their years, scope and responsible authorities.',
+  'p4-13': 'Connect farming systems, agricultural economics, price policy and crop insurance.',
+  'p4-14': 'Learn the roles of the agricultural authorities named in the official syllabus.',
+  'p4-15': 'Know the mandates and focus areas of the international agricultural organizations listed.',
 
-  // IT Mains High-Yield (100% Merit Decider)
+  // IT Mains study focus
   'm1-2': 'FCFS, SJF, SRTF, Round Robin turnaround/waiting time & context-switch concepts.',
   'm1-3': 'Binary vs counting semaphores, race conditions & Peterson/critical-section rules.',
   'm1-4': "4 Coffman conditions, Banker's safe-sequence check & resource-allocation graphs.",
@@ -156,13 +193,13 @@ const HOT_TOPICS = {
   'm6-2': 'HTML5 semantic tags, form input types, localStorage vs sessionStorage.',
   'm6-3': 'CSS specificity order (inline > ID > class > tag), Box Model & Flexbox/Grid axes.',
   'm6-4': 'Event loop/microtasks, var/let/const hoisting, closures, Promises & async/await.',
-  'm7-2': 'Flutter (Dart/Widget tree) vs React Native (JS bridge/native components) comparison.',
+  'm7-2': 'Compare Flutter/Dart and React Native concepts, tooling and component approaches; implementations evolve.',
   'm7-4': 'HTTP methods (GET/POST/PUT/PATCH/DELETE), idempotency & status codes (200/201/401/403/404/500).',
   'm8-1': 'Common Bash commands (grep, awk, sed, ps, top, netstat/ss) & PowerShell Verb-Noun cmdlets.',
   'm8-2': 'DNS record types (A, AAAA, CNAME, MX, PTR), DHCP DORA process & /etc config paths.',
   'm8-3': 'Linux octal permissions (chmod 755/644/754), chown & Active Directory GPO/OU basics.',
   'm9-1': 'CAP theorem, ACID vs BASE & matching NoSQL stores (MongoDB, Redis, Cassandra, Neo4j).',
-  'm9-2': 'DDL vs DML vs DCL (GRANT/REVOKE) vs TCL (COMMIT/ROLLBACK/SAVEPOINT).',
+  'm9-2': 'Distinguish DDL, DML, DCL and TCL; transaction behavior for DDL varies by database system.',
   'm9-3': 'B+ Tree vs Hash indexing, clustered vs non-clustered indexes & EXPLAIN query plans.',
   'm10-1': 'Bias-variance tradeoff, overfitting/regularization, precision/recall/F1 & k-Means vs KNN.',
   'm10-2': 'Activation functions (ReLU/Sigmoid/Softmax), vanishing gradients & backpropagation.',
@@ -170,7 +207,7 @@ const HOT_TOPICS = {
   'm10-4': 'Tokenization, temperature/top-p sampling, RAG vs fine-tuning & hallucination mitigation.',
 };
 
-/* ───────── PYQ & Expected Question Archetypes ───────── */
+/* ───────── Illustrative practice-question formats ───────── */
 const QUESTION_ARCHETYPES = [
   {
     stage: 'prelims',
@@ -187,7 +224,7 @@ const QUESTION_ARCHETYPES = [
         type: 'Quantitative Aptitude (25 Qs)',
         share: '25% weight',
         pattern:
-          'SSC CGL Tier-1 level calculation speed: Percentage, Ratio, Profit/Loss, Geometry/Mensuration formulas, Trigonometry values, and 1–2 short DI bar/pie sets.',
+          'Syllabus-based practice: number system, percentages, ratios, interest, algebra, geometry, mensuration, trigonometry and data interpretation.',
       },
       {
         type: 'General English (25 Qs)',
@@ -199,74 +236,70 @@ const QUESTION_ARCHETYPES = [
         type: 'General Knowledge (25 Qs)',
         share: '25% weight',
         pattern:
-          'Static Indian History/Geography/Polity basics, graduate-level everyday science, environment awareness, and last 6–9 months national/science current affairs.',
+          'Practise the notified areas: India and neighbouring countries, history, culture, geography, economic science, general policy, scientific research, environment and current events. The notice sets no current-affairs time window.',
       },
     ],
   },
   {
     stage: 'mains',
-    title: 'Stage 2 · IT Mains CBT (100% Merit Decider)',
+    title: 'Stage 2 · IT Mains CBT (Mains marks determine merit)',
     pace: '72 sec / question',
     items: [
       {
         type: 'Core CS Conceptual & Formula MCQs (OS, CN, DBMS, DSA)',
-        share: '~45–55% expected',
         pattern:
-          'Classic Govt. IT Officer questions (NIC/NIELIT/ISRO level): page faults, deadlock conditions, CIDR subnetting, port numbers, SQL query output, normal forms, and sorting complexities.',
+          'Syllabus-based practice: page replacement, deadlock conditions, subnetting, protocols, SQL, normalization and algorithm analysis. This is a practice grouping, not a paper forecast.',
       },
       {
         type: 'Applied Dev & Administration (Web, Mobile, Linux/Win, DBA)',
-        share: '~25–30% expected',
         pattern:
-          'Practical syntax & CLI behaviour: JS hoisting/async, CSS specificity, HTTP status codes, Flutter vs React Native, Linux chmod/grep/DORA, SQL GRANT/REVOKE, and NoSQL types.',
+          'Syllabus-based practice: web/mobile fundamentals, server commands and services, database administration and operational scenarios.',
       },
       {
         type: 'Software Engineering & Modern AI (Units 4 & 10)',
-        share: '~15–20% expected',
         pattern:
-          'SDLC model selection, Cyclomatic Complexity/PERT numericals, testing types, ML evaluation metrics (Precision/Recall), ReLU/Softmax, Transformer attention, and LLM/RAG basics.',
+          'Syllabus-based practice: development lifecycle and estimation, software testing, machine-learning evaluation, neural networks and modern AI concepts.',
       },
       {
         type: 'Statement / Match-the-Following Traps',
-        share: 'High −1 risk',
         pattern:
-          '"Which of the following is NOT true?" and 2-statement questions. With −1 penalty (33% deduction), blind guessing destroys rank—skip if you cannot eliminate 2 options.',
+          'Practise statement and match-the-following formats, but use mock results to choose an attempt strategy; a blanket guessing rule is not reliable.',
       },
     ],
   },
 ];
 
-/* ───────── Subject Priority & Negative-Marking Trap Matrix ───────── */
+/* ───────── Suggested study priorities (not official unit weightage) ───────── */
 const PRIORITY_MATRIX = [
   {
     module: 'Units 1, 2 & 3 (OS, Networking, DBMS)',
-    tier: 'Tier 1 · Must Master',
+    tier: 'Suggested A · foundations',
     focus: 'Scheduling, Deadlocks, Paging, OSI/TCP-IP, Ports, Subnetting, SQL Joins/HAVING, 1NF–BCNF, ACID',
-    trap: 'Confusing WHERE vs HAVING, or Public vs Private key usage in Digital Signatures vs Encryption.',
+    trap: 'Confusing WHERE vs HAVING, or signature verification keys with encryption keys.',
   },
   {
     module: 'Unit 5 (DSA & Programming)',
-    tier: 'Tier 1 · Must Master',
+    tier: 'Suggested A · foundations',
     focus: 'Time/Space complexity table, Tree traversals, Heap/BST properties, OOP polymorphism & C++/Java/Python outputs',
     trap: 'Forgetting worst-case QuickSort O(n²) vs MergeSort O(n log n), or stability of sorting algorithms.',
   },
   {
     module: 'Units 6, 8 & 9 (Web, Server Admin, DBA)',
-    tier: 'Tier 2 · High ROI',
+    tier: 'Suggested B · broad practice',
     focus: 'HTML5/CSS Box Model, JS async/DOM, Linux chmod/bash, DNS/DHCP, NoSQL types, B+ Tree indexing',
-    trap: 'Mixing up Linux octal bits (r=4, w=2, x=1) or DDL (auto-commit) vs DML/DCL commands.',
+    trap: 'Mixing up Linux permission bits (r=4, w=2, x=1) or assuming DDL transaction behavior is identical across DBMSs.',
   },
   {
     module: 'Units 4, 7 & 10 (SE, Mobile, AI Tech)',
-    tier: 'Tier 2 · Rank Booster',
+    tier: 'Suggested B · broad practice',
     focus: 'Cyclomatic Complexity, PERT/CPM, SDLC/Testing, REST status codes, Flutter/RN, ML metrics, Transformers/LLMs',
-    trap: 'Skipping Unit 10 (AI/Transformers) assuming it is minor—modern syllabus additions yield easy direct MCQs.',
+    trap: 'Do not skip a unit based on guessed weightage; the notification does not publish unit-wise Mains marks.',
   },
   {
     module: 'Prelims P4 (General Agriculture)',
-    tier: 'Prelims Decider',
+    tier: 'Prelims · equal 25-mark section',
     focus: 'Crop diseases, Soil/Agronomy basics, Livestock breeds, ICAR/KVK roles & Agri Acts (1966, 2001, 2002)',
-    trap: 'Ignoring Agriculture as a CS graduate—25 Qs here decide whether you safely clear the 1:15 cutoff.',
+    trap: 'P4 is one of four equally weighted Prelims sections (25 marks); shortlisting is functional-group/category-wise, not decided by this section alone.',
   },
 ];
 
@@ -286,7 +319,7 @@ const SAMPLE_PRACTICE_QS = [
     id: 'sq-2',
     stage: 'mains',
     unit: 'Unit 2 · Networking (Security Trap)',
-    q: 'To create a Digital Signature for a message M (ensuring authentication and non-repudiation), the sender encrypts the hash digest of M using:',
+    q: 'In a standard public-key digital-signature scheme, which key does the sender use to create a signature for a message?',
     options: [
       "Sender's Public Key",
       "Sender's Private Key",
@@ -295,7 +328,7 @@ const SAMPLE_PRACTICE_QS = [
     ],
     answer: 1,
     explanation:
-      "Digital Signature = Encrypt Hash(M) with Sender's Private Key so anyone can verify it with Sender's Public Key. Trap: Receiver's Public Key is used for confidentiality, NOT signatures.",
+      "The sender uses a private signing key; the corresponding public key verifies the signature. Digital-signature algorithms are signing operations, not general-purpose encryption of the message hash.",
   },
   {
     id: 'sq-3',
@@ -305,7 +338,7 @@ const SAMPLE_PRACTICE_QS = [
     options: ['WHERE', 'ORDER BY', 'HAVING', 'DISTINCT'],
     answer: 2,
     explanation:
-      'WHERE filters individual rows before grouping; HAVING filters aggregated groups after GROUP BY. One of the most repeated SQL MCQs in Govt. IT exams.',
+      'WHERE filters rows before grouping; HAVING filters grouped results after aggregation.',
   },
   {
     id: 'sq-4',
@@ -411,6 +444,19 @@ const todayISO = () => {
   return `${year}-${month}-${day}`;
 };
 
+const weekStartISO = () => {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const formatStudyDate = (timestamp) =>
+  new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(timestamp);
+
 const fmtStopwatch = (totalSecs) => {
   const s = Math.max(0, Math.floor(totalSecs));
   const hrs = Math.floor(s / 3600);
@@ -443,10 +489,24 @@ const scoreMock = ({ mode, correct, wrong }) => {
   };
 };
 
-const normalizeState = (raw = {}, fallbackMocks = []) => ({
-  statuses: raw.statuses && typeof raw.statuses === 'object' ? raw.statuses : {},
+const normalizeStatuses = (statuses = {}) =>
+  Object.fromEntries(
+    Object.entries(statuses).map(([id, status]) => [
+      id,
+      status === 'In Progress' || status === 'Studying'
+        ? 'Learning'
+        : STATUS_LIST.includes(status)
+        ? status
+        : STATUS_LIST[0],
+    ])
+  );
+
+const normalizeState = (raw = {}) => ({
+  statuses: raw.statuses && typeof raw.statuses === 'object' ? normalizeStatuses(raw.statuses) : {},
   notes: raw.notes && typeof raw.notes === 'object' ? raw.notes : {},
-  mocks: Array.isArray(raw.mocks) ? raw.mocks : fallbackMocks,
+  mocks: Array.isArray(raw.mocks)
+    ? raw.mocks.filter((mock) => mock && !String(mock.id || '').startsWith('sample-'))
+    : [],
   sprintWeeks:
     Array.isArray(raw.sprintWeeks) && raw.sprintWeeks.length === INITIAL_SPRINT_WEEKS.length
       ? raw.sprintWeeks
@@ -458,51 +518,45 @@ const normalizeState = (raw = {}, fallbackMocks = []) => ({
 const loadSavedState = () => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalizeState(JSON.parse(raw), SAMPLE_MOCKS);
+    if (raw) return normalizeState(JSON.parse(raw));
   } catch {
     /* ignore corrupted storage */
   }
-  return normalizeState({}, SAMPLE_MOCKS);
-};
+  return normalizeState({});
+}
 
 /* ───────── Custom Hooks ───────── */
+
 function useCountdown(iso) {
-  const [time, setTime] = useState(() => {
-    const diff = Math.max(0, new Date(iso).getTime() - Date.now());
-    return {
-      d: Math.floor(diff / 864e5),
-      h: Math.floor(diff / 36e5) % 24,
-      m: Math.floor(diff / 6e4) % 60,
-      s: Math.floor(diff / 1e3) % 60,
-    };
-  });
+  const [secondsLeft, setSecondsLeft] = useState(() =>
+    Math.max(0, Math.floor((new Date(iso).getTime() - Date.now()) / 1000))
+  );
 
   useEffect(() => {
-    const target = new Date(iso).getTime();
-    const tick = () => {
-      const diff = Math.max(0, target - Date.now());
-      setTime({
-        d: Math.floor(diff / 864e5),
-        h: Math.floor(diff / 36e5) % 24,
-        m: Math.floor(diff / 6e4) % 60,
-        s: Math.floor(diff / 1e3) % 60,
-      });
-    };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
+    const update = () =>
+      setSecondsLeft(Math.max(0, Math.floor((new Date(iso).getTime() - Date.now()) / 1000)));
+    update();
+    const intervalId = setInterval(update, 1000);
+    return () => clearInterval(intervalId);
   }, [iso]);
 
-  return time;
+  return {
+    d: Math.floor(secondsLeft / 86400),
+    h: Math.floor(secondsLeft / 3600) % 24,
+    m: Math.floor(secondsLeft / 60) % 60,
+    s: secondsLeft % 60,
+  };
 }
 
 /* Open-Ended Count-Up Stopwatch (00:00:00 → runs accurately until stopped/saved) */
 function useStopwatch(onSaveSession) {
+  const [initialSession] = useState(readActiveStudySession);
   const [running, setRunning] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [tag, setTag] = useState(FOCUS_TAGS[0]);
+  const [elapsed, setElapsed] = useState(initialSession.elapsed);
+  const [tag, setTag] = useState(initialSession.tag);
+  const [topicId, setTopicId] = useState(initialSession.topicId);
 
-  const accumulatedRef = useRef(0);
+  const accumulatedRef = useRef(initialSession.elapsed);
   const startedAtRef = useRef(null);
 
   useEffect(() => {
@@ -510,13 +564,15 @@ function useStopwatch(onSaveSession) {
     const tick = () => {
       if (startedAtRef.current !== null) {
         const delta = Math.floor((Date.now() - startedAtRef.current) / 1000);
-        setElapsed(accumulatedRef.current + delta);
+        const nextElapsed = accumulatedRef.current + delta;
+        setElapsed(nextElapsed);
+        persistActiveStudySession(nextElapsed, tag, topicId);
       }
     };
     tick();
-    const id = setInterval(tick, 500);
+    const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [running]);
+  }, [running, tag, topicId]);
 
   const startOrPause = useCallback(() => {
     if (running) {
@@ -525,12 +581,14 @@ function useStopwatch(onSaveSession) {
       }
       startedAtRef.current = null;
       setElapsed(accumulatedRef.current);
+      persistActiveStudySession(accumulatedRef.current, tag, topicId);
       setRunning(false);
     } else {
       startedAtRef.current = Date.now();
+      persistActiveStudySession(accumulatedRef.current, tag, topicId);
       setRunning(true);
     }
-  }, [running]);
+  }, [running, tag, topicId]);
 
   const finishAndSave = useCallback(() => {
     let total = accumulatedRef.current;
@@ -542,17 +600,39 @@ function useStopwatch(onSaveSession) {
     accumulatedRef.current = 0;
     startedAtRef.current = null;
     setElapsed(0);
-    onSaveSession(total, tag);
-  }, [running, tag, onSaveSession]);
+    persistActiveStudySession(0, tag, topicId);
+    onSaveSession(total, tag, topicId);
+  }, [running, tag, topicId, onSaveSession]);
 
   const reset = useCallback(() => {
     setRunning(false);
     accumulatedRef.current = 0;
     startedAtRef.current = null;
     setElapsed(0);
-  }, []);
+    persistActiveStudySession(0, tag, topicId);
+  }, [tag, topicId]);
 
-  return { running, elapsed, tag, setTag, startOrPause, finishAndSave, reset };
+  const chooseTag = (nextTag) => {
+    setTag(nextTag);
+    persistActiveStudySession(accumulatedRef.current, nextTag, topicId);
+  };
+
+  const chooseTopic = (nextTopicId) => {
+    setTopicId(nextTopicId);
+    persistActiveStudySession(accumulatedRef.current, tag, nextTopicId);
+  };
+
+  return {
+    running,
+    elapsed,
+    tag,
+    setTag: chooseTag,
+    topicId,
+    setTopicId: chooseTopic,
+    startOrPause,
+    finishAndSave,
+    reset,
+  };
 }
 
 function useNarrow(px = 720) {
@@ -576,10 +656,17 @@ const MASTERY_SERIES = (() => {
   const first = STATUS_LIST[0];
   const lead = ['Mastered', 'Revised'].filter((s) => STATUS_LIST.includes(s));
   const rest = STATUS_LIST.filter((s) => s !== first && !lead.includes(s));
+  const colors = {
+    Mastered: 'var(--status-mastered)',
+    Revised: 'var(--status-revised)',
+    Learning: 'var(--status-learning)',
+    Practicing: 'var(--status-practicing)',
+    'Needs Revision': 'var(--status-review)',
+  };
   return [...lead, ...rest].map((status, i) => ({
     status,
     key: `s${i}`,
-    tone: status === 'Mastered' ? 1 : status === 'Revised' ? 0.6 : 0.3,
+    color: colors[status],
   }));
 })();
 
@@ -634,8 +721,6 @@ function buildMasteryRows(statuses) {
   });
 }
 
-const stageVar = (stage) => (stage === 'mains' ? 'var(--accent)' : 'var(--fg)');
-
 /* Tooltip: full status breakdown + hot-topic coverage */
 function MasteryTip({ active, payload }) {
   const r = payload?.[0]?.payload;
@@ -653,7 +738,7 @@ function MasteryTip({ active, payload }) {
       <ul>
         {MASTERY_SERIES.map((s) => (
           <li key={s.key}>
-            <i className="swatch" style={{ background: stageVar(r.stage), opacity: s.tone }} />
+            <i className="swatch" style={{ background: s.color }} />
             {s.status}
             <b>{r.counts[s.status] || 0}</b>
           </li>
@@ -670,7 +755,7 @@ function MasteryTip({ active, payload }) {
           Ready <b className="num">{r.pct}%</b>
         </span>
         <span className="mc-tip__hot">
-          Hot topics{' '}
+          Tagged study-focus topics{' '}
           <b className="num">
             {r.hotDone}/{r.hotTotal}
           </b>
@@ -805,7 +890,7 @@ function MasteryChart({ statuses, theme, onJumpUnit }) {
           disabled={!insight.hotTop}
           onClick={() => pick(insight.hotTop?.id)}
         >
-          <span className="kicker">Hot topics pending</span>
+          <span className="kicker">Study-focus topics pending</span>
           <strong className="num">{insight.hotLeft}</strong>
           <span className="muted small">
             {insight.hotTop ? `Most in ${insight.hotTop.name}` : 'All covered'}
@@ -838,7 +923,7 @@ function MasteryChart({ statuses, theme, onJumpUnit }) {
           <>
             {MASTERY_SERIES.map((s) => (
               <span key={s.key}>
-                <i className="swatch" style={{ background: 'var(--fg)', opacity: s.tone }} />
+                <i className="swatch" style={{ background: s.color }} />
                 {s.status}
               </span>
             ))}
@@ -859,7 +944,7 @@ function MasteryChart({ statuses, theme, onJumpUnit }) {
             </span>
             <span>
               <i className="swatch" style={{ background: warm }} />
-              Hot-topic coverage
+              Study-focus coverage
             </span>
           </>
         )}
@@ -923,8 +1008,7 @@ function MasteryChart({ statuses, theme, onJumpUnit }) {
                   {rows.map((r) => (
                     <Cell
                       key={r.id}
-                      fill={r.stage === 'mains' ? chart.accent : chart.fg}
-                      fillOpacity={s.tone}
+                      fill={s.color}
                     />
                   ))}
                 </Bar>
@@ -955,7 +1039,7 @@ function MasteryChart({ statuses, theme, onJumpUnit }) {
                 animationDuration={800}
               />
               <Radar
-                name="Hot topics"
+                name="Study-focus tags"
                 dataKey="hotPct"
                 stroke={warm}
                 fill="none"
@@ -1007,7 +1091,10 @@ function Header({ tab, setTab, onExport, onImport, theme, onTheme, stopwatch }) 
             </button>
           )}
 
-          <div className="countdown num" title="Tentative Prelims CBT: February 2027">
+          <div
+            className="countdown num"
+            title="Temporary countdown to 1 Feb 2027. ASRB has announced February 2027; the exact exam date is still TBA. Update the target when ASRB announces it."
+          >
             <Icon n="clock" size={13} />
             <span className="countdown__label">Prelims</span>
             <span>
@@ -1121,6 +1208,7 @@ function StudyStopwatchCard({ studyLogs, stopwatch, onDeleteLog }) {
           className="field"
           value={stopwatch.tag}
           onChange={(e) => stopwatch.setTag(e.target.value)}
+          disabled={stopwatch.running || stopwatch.elapsed > 0}
         >
           {FOCUS_TAGS.map((t) => (
             <option key={t} value={t}>
@@ -1130,11 +1218,36 @@ function StudyStopwatchCard({ studyLogs, stopwatch, onDeleteLog }) {
         </select>
       </label>
 
+      <label className="field-label" htmlFor="study-focus-topic">
+        Syllabus Topic <span className="muted">(optional)</span>
+        <select
+          id="study-focus-topic"
+          className="field"
+          value={stopwatch.topicId}
+          onChange={(e) => stopwatch.setTopicId(e.target.value)}
+          disabled={stopwatch.running || stopwatch.elapsed > 0}
+        >
+          <option value="">General study · no topic</option>
+          {SYLLABUS_DATA.map((unit) => (
+            <optgroup key={unit.id} label={unit.shortName}>
+              {unit.topics.map((topic) => (
+                <option key={topic.id} value={topic.id}>
+                  {topic.title}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        {(stopwatch.running || stopwatch.elapsed > 0) && (
+          <span className="muted small">Reset the timer to change this session's attribution.</span>
+        )}
+      </label>
+
       <div className="timer-readout" data-running={stopwatch.running}>
         <strong className="serif num">{fmtStopwatch(stopwatch.elapsed)}</strong>
         <span className="muted small">
           {stopwatch.running
-            ? `Running · ${stopwatch.tag}`
+            ? `Running · ${stopwatch.tag}${stopwatch.topicId ? ` · ${TOPIC_LOOKUP[stopwatch.topicId]?.title}` : ''}`
             : stopwatch.elapsed > 0
             ? 'Paused · Resume or Save Session'
             : 'Starts from 00:00:00 until you stop'}
@@ -1178,9 +1291,11 @@ function StudyStopwatchCard({ studyLogs, stopwatch, onDeleteLog }) {
             {recentLogs.map((log) => (
               <li key={log.id} className="log-row">
                 <div className="log-row__meta">
-                  <span className="small">{log.tag}</span>
+                  <strong className="small">
+                    {TOPIC_LOOKUP[log.topicId]?.title || log.topicTitle || 'General study'}
+                  </strong>
                   <span className="muted small num">
-                    {log.date} · {fmtDurationShort(log.seconds)}
+                    {log.tag} · {log.date} · {fmtDurationShort(log.seconds)}
                   </span>
                 </div>
                 <button
@@ -1253,11 +1368,11 @@ function Overview({ state, setTab, onJumpUnit, onJumpHotTopics, theme, stopwatch
       <section className="hero-band">
         <div className="hero-band__head">
           <div>
-            <p className="kicker">Agricultural Scientists Recruitment Board · Advt. 08/2026</p>
+            <p className="kicker">ASRB Centralized Combined Examination 2026 · Notice dated 11 Nov 2026</p>
             <h1>Command Overview</h1>
           </div>
           <p className="muted small hero-band__meta">
-            Group 10: Information Technology · Total 1,393 Posts (T-3: 1,254 · T-4: 139)
+            Information Technology · 181 tentative posts (T-3: 133 · T-4: 48)
           </p>
         </div>
 
@@ -1293,19 +1408,21 @@ function Overview({ state, setTab, onJumpUnit, onJumpHotTopics, theme, stopwatch
 
         <div className="card kpi-card" data-stage="mains">
           <div className="row between">
-            <span className="kicker">Hot Topics Mastery</span>
-            <span className="muted small num">Best Mains: {totals.bestMains ?? '—'}/300</span>
+            <span className="kicker">Study Focus Mastery</span>
+            <span className="muted small num">
+              {totals.bestMains === null ? 'No Mains score logged' : `Best Mains: ${totals.bestMains}/300`}
+            </span>
           </div>
           <div className="kpi-card__row">
             <strong className="serif num kpi-card__val">
               {pctOf(totals.hot.done, totals.hot.total)}%
             </strong>
             <span className="muted small num">
-              {totals.hot.done}/{totals.hot.total} high-yield
+              {totals.hot.done}/{totals.hot.total} tagged topics
             </span>
           </div>
           <button className="text-link" onClick={onJumpHotTopics}>
-            Review Hot Topics <Icon n="arrow" size={13} />
+            Review Focus Topics <Icon n="arrow" size={13} />
           </button>
         </div>
       </section>
@@ -1330,7 +1447,7 @@ function Overview({ state, setTab, onJumpUnit, onJumpHotTopics, theme, stopwatch
           </div>
           <button className="btn btn--sm" onClick={() => setTab('pyq')}>
             <Icon n="book" size={13} />
-            Open PYQ & Question Guide
+            Open Practice & Pattern Guide
           </button>
         </div>
 
@@ -1362,12 +1479,17 @@ function Overview({ state, setTab, onJumpUnit, onJumpHotTopics, theme, stopwatch
           (₹35,400–₹1,12,400). <strong>Tie-Breaker:</strong> Higher Prelims Score → Higher Quant
           Aptitude Score → Older Age.
         </p>
+        <p className="muted small card-foot">
+          <strong>IT eligibility:</strong> Bachelor’s degree in Computer Applications, Computer
+          Science or IT, or B.Tech/BE in IT, CS or ECE. Age is 21–30 years on the application
+          closing date, with notification-specific relaxations.
+        </p>
       </section>
     </div>
   );
 }
 
-/* ───────── View 2: Syllabus Tracker (With Hot Topics & Exam Hints) ───────── */
+/* ───────── View 2: Official syllabus tracker with editorial study-focus tags ───────── */
 function Syllabus({
   state,
   setState,
@@ -1378,12 +1500,55 @@ function Syllabus({
   const [stage, setStage] = useState('all');
   const [status, setStatus] = useState('all');
   const [onlyHot, setOnlyHot] = useState(() => Boolean(initialHotOnly));
-  const [onlyNotes, setOnlyNotes] = useState(false);
   const [query, setQuery] = useState('');
   const [openUnits, setOpenUnits] = useState(() =>
     focusUnitId ? new Set(['pre-4', 'm-1', focusUnitId]) : new Set(['pre-4', 'm-1'])
   );
-  const [openNotes, setOpenNotes] = useState(() => new Set());
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Tab') document.documentElement.dataset.inputMode = 'keyboard';
+    };
+    const onPointerDown = () => {
+      document.documentElement.dataset.inputMode = 'pointer';
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, []);
+  const topicStudy = useMemo(() => {
+    const result = {};
+    state.studyLogs.forEach((log) => {
+      if (!TOPIC_LOOKUP[log.topicId]) return;
+      const current = result[log.topicId] || { seconds: 0, lastStudied: 0 };
+      const timestamp = Date.parse(log.timestamp || `${log.date || ''}T12:00:00`);
+      result[log.topicId] = {
+        seconds: current.seconds + (Number(log.seconds) || 0),
+        lastStudied: Number.isNaN(timestamp)
+          ? current.lastStudied
+          : Math.max(current.lastStudied, timestamp),
+      };
+    });
+    return result;
+  }, [state.studyLogs]);
+
+  const recentActivity = useMemo(() => {
+    const start = weekStartISO();
+    const topics = new Set();
+    let seconds = 0;
+    state.studyLogs.forEach((log) => {
+      if (String(log.date || '') < start) return;
+      seconds += Number(log.seconds) || 0;
+      if (TOPIC_LOOKUP[log.topicId]) topics.add(log.topicId);
+    });
+    const needsRevision = Object.values(state.statuses).filter(
+      (item) => item === 'Needs Revision'
+    ).length;
+    return { seconds, topics: topics.size, needsRevision };
+  }, [state.studyLogs, state.statuses]);
 
   useEffect(() => {
     if (!focusUnitId) return undefined;
@@ -1407,15 +1572,11 @@ function Syllabus({
 
   const statusOf = (id) => state.statuses[id] || STATUS_LIST[0];
 
-  const cycleStatus = (id) =>
-    setState((s) => {
-      const cur = s.statuses[id] || STATUS_LIST[0];
-      const next = STATUS_LIST[(STATUS_LIST.indexOf(cur) + 1) % STATUS_LIST.length];
-      return { ...s, statuses: { ...s.statuses, [id]: next } };
-    });
-
-  const updateNote = (id, val) =>
-    setState((s) => ({ ...s, notes: { ...s.notes, [id]: val } }));
+  const setTopicStatus = (id, nextStatus) =>
+    setState((s) => ({
+      ...s,
+      statuses: { ...s.statuses, [id]: nextStatus },
+    }));
 
   const filteredUnits = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -1424,30 +1585,27 @@ function Syllabus({
         ...u,
         shown: u.topics.filter((t) => {
           const st = state.statuses[t.id] || STATUS_LIST[0];
-          const hasNote = (state.notes[t.id] || '').trim().length > 0;
           const isHot = Boolean(HOT_TOPICS[t.id]);
           const matchStatus = status === 'all' || st === status;
           const matchHot = !onlyHot || isHot;
-          const matchNote = !onlyNotes || hasNote;
           const matchQuery =
             !needle ||
             t.title.toLowerCase().includes(needle) ||
             u.name.toLowerCase().includes(needle) ||
             (HOT_TOPICS[t.id] || '').toLowerCase().includes(needle);
-          return matchStatus && matchHot && matchNote && matchQuery;
+          return matchStatus && matchHot && matchQuery;
         }),
       }))
       .filter((u) => u.shown.length > 0);
-  }, [stage, status, onlyHot, onlyNotes, query, state.statuses, state.notes]);
+  }, [stage, status, onlyHot, query, state.statuses]);
 
   const totalVisibleTopics = filteredUnits.reduce((sum, u) => sum + u.shown.length, 0);
-  const isFiltering = query.trim() !== '' || status !== 'all' || onlyHot || onlyNotes;
+  const isFiltering = query.trim() !== '' || status !== 'all' || onlyHot;
 
   const clearFilters = () => {
     setStage('all');
     setStatus('all');
     setOnlyHot(false);
-    setOnlyNotes(false);
     setQuery('');
   };
 
@@ -1455,8 +1613,13 @@ function Syllabus({
     <div className="stack">
       <div className="row between wrap-row">
         <div>
-          <p className="kicker">Official ASRB ICAR CCE 2026 Syllabus · High-Yield Topics Tagged</p>
+          <p className="kicker">Official ASRB/ICAR CCE 2026 syllabus · Study-priority tags are editorial</p>
           <h1>Syllabus Tracker</h1>
+          <div className="row wrap-row small">
+            <span className="muted">
+              Apply by 17 Dec 2026, 11:59 PM · correction window 18–20 Dec · Prelims Feb 2027 (countdown target: 1 Feb; exact date TBA) · Mains schedule TBA
+            </span>
+          </div>
         </div>
         <div className="row">
           <span className="muted small num">{totalVisibleTopics} topics shown</span>
@@ -1471,6 +1634,24 @@ function Syllabus({
           </button>
         </div>
       </div>
+
+      <section className="tracker-stats" aria-label="Recent syllabus activity">
+        <div>
+          <span className="kicker">This week</span>
+          <strong className="num">{fmtDurationShort(recentActivity.seconds)}</strong>
+          <span className="muted small">logged study time</span>
+        </div>
+        <div>
+          <span className="kicker">Topics studied</span>
+          <strong className="num">{recentActivity.topics}</strong>
+          <span className="muted small">with a tracked session</span>
+        </div>
+        <div>
+          <span className="kicker">Review queue</span>
+          <strong className="num">{recentActivity.needsRevision}</strong>
+          <span className="muted small">marked needs revision</span>
+        </div>
+      </section>
 
       <div className="card stack stack--tight">
         <div className="row between wrap-row">
@@ -1498,15 +1679,7 @@ function Syllabus({
               onClick={() => setOnlyHot((v) => !v)}
             >
               <Icon n="flame" size={12} />
-              Hot Topics Only ({Object.keys(HOT_TOPICS).length})
-            </button>
-            <button
-              className="btn btn--sm"
-              aria-pressed={onlyNotes}
-              onClick={() => setOnlyNotes((v) => !v)}
-            >
-              <Icon n="note" size={12} />
-              With Notes
+              Study Focus Only ({Object.keys(HOT_TOPICS).length})
             </button>
           </div>
         </div>
@@ -1528,7 +1701,8 @@ function Syllabus({
             {['all', ...STATUS_LIST].map((s) => (
               <button
                 key={s}
-                className="btn btn--sm"
+                className="btn btn--sm status-filter"
+                data-status={s === 'all' ? 'all' : s}
                 aria-pressed={status === s}
                 onClick={() => setStatus(s)}
               >
@@ -1552,6 +1726,10 @@ function Syllabus({
         {filteredUnits.map((u) => {
           const isOpen = openUnits.has(u.id) || isFiltering;
           const done = u.topics.filter((t) => isDone(statusOf(t.id))).length;
+          const inProgress = u.topics.filter((t) =>
+            IN_PROGRESS_STATUSES.includes(statusOf(t.id))
+          ).length;
+          const needsReview = u.topics.filter((t) => statusOf(t.id) === 'Needs Revision').length;
           const hotCount = u.topics.filter((t) => Boolean(HOT_TOPICS[t.id])).length;
           const pct = pctOf(done, u.topics.length);
 
@@ -1574,8 +1752,18 @@ function Syllabus({
                 {hotCount > 0 && (
                   <span className="hot-count hide-sm num">{hotCount} hot</span>
                 )}
-                <span className="muted small num">
-                  {done}/{u.topics.length}
+                <span className="unit-head__counts small num">
+                  {inProgress > 0 && (
+                    <span className="unit-head__active">
+                      {inProgress} {inProgress === 1 ? 'topic' : 'topics'} in progress
+                    </span>
+                  )}
+                  {needsReview > 0 && (
+                    <span className="unit-head__review">
+                      {needsReview} to review
+                    </span>
+                  )}
+                  <span className="unit-head__complete">{done}/{u.topics.length} complete</span>
                 </span>
                 <span className="hide-sm unit-head__meter">
                   <ProgressBar pct={pct} />
@@ -1596,9 +1784,6 @@ function Syllabus({
                   >
                     {u.shown.map((t) => {
                       const st = statusOf(t.id);
-                      const note = state.notes[t.id] || '';
-                      const hasNote = note.trim().length > 0;
-                      const showNote = openNotes.has(t.id);
                       const hotTip = HOT_TOPICS[t.id];
 
                       return (
@@ -1611,47 +1796,50 @@ function Syllabus({
                                 {hotTip && (
                                   <span className="hot-badge">
                                     <Icon n="flame" size={11} />
-                                    HOT
+                                    FOCUS
                                   </span>
                                 )}
                               </span>
                               {hotTip && (
                                 <p className="topic-tip small muted">
-                                  <strong>Exam Focus:</strong> {hotTip}
+                                  <strong>Study tip:</strong> {hotTip}
                                 </p>
+                              )}
+                              {topicStudy[t.id] ? (
+                                <p className="topic-activity small muted">
+                                  <Icon n="clock" size={12} />
+                                  <span>{fmtDurationShort(topicStudy[t.id].seconds)} studied</span>
+                                  <span aria-hidden="true">·</span>
+                                  <span>Last studied {formatStudyDate(topicStudy[t.id].lastStudied)}</span>
+                                </p>
+                              ) : (
+                                <p className="topic-activity small muted">No study time logged</p>
                               )}
                             </div>
 
                             <div className="row">
-                              <button
-                                className="status-pill"
-                                data-status={st}
-                                onClick={() => cycleStatus(t.id)}
-                                title="Click to advance mastery status"
-                              >
-                                {st}
-                              </button>
-                              <button
-                                className="btn btn--sm"
-                                aria-pressed={showNote}
-                                data-has={hasNote}
-                                onClick={() => toggleSet(setOpenNotes, t.id)}
-                              >
-                                <Icon n="note" size={12} />
-                                {hasNote ? 'Note' : 'Add Note'}
-                              </button>
+                              <label className="status-dial" data-status={st}>
+                                <span className="status-dial__face">
+                                  <span className="status-dial__index">
+                                    {String(STATUS_LIST.indexOf(st)).padStart(2, '0')}
+                                  </span>
+                                </span>
+                                <span className="status-dial__label">{st}</span>
+                                <select
+                                  className="status-dial__select"
+                                  value={st}
+                                  aria-label={`Progress status for ${t.title}`}
+                                  onChange={(event) => setTopicStatus(t.id, event.target.value)}
+                                >
+                                  {STATUS_LIST.map((item) => (
+                                    <option key={item} value={item}>
+                                      {item}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
                             </div>
                           </div>
-
-                          {showNote && (
-                            <textarea
-                              className="field topic-note"
-                              rows={3}
-                              value={note}
-                              onChange={(e) => updateNote(t.id, e.target.value)}
-                              placeholder="Write key formulas, edge cases, or revision links..."
-                            />
-                          )}
                         </div>
                       );
                     })}
@@ -1666,7 +1854,7 @@ function Syllabus({
   );
 }
 
-/* ───────── View 3: PYQ & Question Pattern Guide ───────── */
+/* ───────── View 3: Syllabus-based practice and exam pattern ───────── */
 function PyqPatternView({ onJumpHotTopics }) {
   const [selectedAnswers, setSelectedAnswers] = useState({});
 
@@ -1685,12 +1873,12 @@ function PyqPatternView({ onJumpHotTopics }) {
     <div className="stack">
       <div className="row between wrap-row">
         <div>
-          <p className="kicker">Exam Intelligence · Question Archetypes & Weightage</p>
-          <h1>PYQ & Question Pattern Guide</h1>
+          <p className="kicker">Official scheme · syllabus-based practice guide</p>
+          <h1>Practice Questions & Exam Pattern</h1>
         </div>
         <button className="btn btn--accent btn--sm" onClick={onJumpHotTopics}>
           <Icon n="flame" size={13} />
-          Filter Hot Topics in Syllabus
+          Filter Study Focus in Syllabus
         </button>
       </div>
 
@@ -1698,12 +1886,11 @@ function PyqPatternView({ onJumpHotTopics }) {
       <div className="card notice-box">
         <Icon n="alert" size={16} />
         <div className="small">
-          <strong>Accuracy Note on PYQs:</strong> ASRB CCE 2026 introduces a unified T-3/T-4 IT
-          syllabus (including modern topics like Flutter/React Native, Transformers & LLMs), so
-          exact past papers for this exact 2026 IT Mains syllabus are not yet published. The
-          question archetypes and priority tiers below are compiled from{' '}
-          <strong>verified ASRB/ICAR CBT trends</strong> (ARS/NET Prelims, IARI Technical T-1) and{' '}
-          <strong>comparable Govt. IT Officer CBTs</strong> (NIC STA/Scientist-B, NIELIT, ISRO CS).
+           <strong>Source and scope:</strong> The official ASRB notification and ICAR syllabus are
+           linked in Syllabus Tracker. This 2026 examination has not yet taken place, so the samples
+           below are practice questions, not PYQs. The notification does not publish unit-wise
+           Mains weightage; the archetypes and priority order below are study suggestions, not
+           official predictions.
         </div>
       </div>
 
@@ -1723,7 +1910,7 @@ function PyqPatternView({ onJumpHotTopics }) {
                 <div key={item.type} className="archetype-item">
                   <div className="row between wrap-row">
                     <strong>{item.type}</strong>
-                    <span className="muted small num">{item.share}</span>
+                     {item.share && <span className="muted small num">{item.share}</span>}
                   </div>
                   <p className="muted small">{item.pattern}</p>
                 </div>
@@ -1736,8 +1923,11 @@ function PyqPatternView({ onJumpHotTopics }) {
       {/* Priority & Negative-Marking Trap Matrix */}
       <section className="card">
         <div>
-          <p className="kicker">Preparation ROI & Common Mistakes</p>
-          <h2>Subject Priority Matrix & Traps</h2>
+          <p className="kicker">Practice guide · suggested focus</p>
+           <h2>Suggested Study Priorities & Common Pitfalls</h2>
+           <p className="muted small">
+             Priorities reflect syllabus breadth, not official unit-wise marks or guaranteed question frequency.
+           </p>
         </div>
 
         <div className="table-wrap">
@@ -1745,9 +1935,9 @@ function PyqPatternView({ onJumpHotTopics }) {
             <thead>
               <tr>
                 <th>Module Cluster</th>
-                <th>Priority Tier</th>
-                <th>Highest-Yield Subtopics</th>
-                <th>Common −1 / −0.25 Traps</th>
+                 <th>Suggested Focus</th>
+                <th>Core Syllabus Coverage</th>
+                <th>Checks to Practise</th>
               </tr>
             </thead>
             <tbody>
@@ -1759,7 +1949,7 @@ function PyqPatternView({ onJumpHotTopics }) {
                   <td>
                     <span
                       className="tag"
-                      data-stage={row.tier.startsWith('Tier 1') ? 'mains' : 'prelims'}
+                      data-stage={row.module.startsWith('Prelims') ? 'prelims' : 'mains'}
                     >
                       {row.tier}
                     </span>
@@ -1778,7 +1968,7 @@ function PyqPatternView({ onJumpHotTopics }) {
         <div className="row between wrap-row">
           <div>
             <p className="kicker">Illustrative Practice Samples (Not Official Past Papers)</p>
-            <h2>Test Yourself on Expected Question Styles</h2>
+             <h2>Test Yourself on Syllabus Concepts</h2>
           </div>
           <div className="row">
             <span className="tag num" data-stage="mains">
@@ -2475,18 +2665,23 @@ export default function App() {
   }, []);
 
   const handleSaveStudySession = useCallback(
-    (seconds, tag) => {
+    (seconds, tag, topicId) => {
+      const timestamp = new Date().toISOString();
       const entry = {
         id: `log-${Date.now()}`,
         date: todayISO(),
+        timestamp,
         tag,
         seconds,
+        topicId: topicId || null,
       };
       setState((s) => ({
         ...s,
         studyLogs: [...s.studyLogs, entry],
       }));
-      notify(`Saved ${fmtDurationShort(seconds)} · ${tag}`);
+      notify(
+        `Saved ${fmtDurationShort(seconds)} · ${tag}${topicId ? ` · ${TOPIC_LOOKUP[topicId]?.title}` : ''}`
+      );
     },
     [notify]
   );

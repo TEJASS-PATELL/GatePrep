@@ -4,9 +4,16 @@
    ============================================================================ */
 
 export const STORAGE_KEY = 'asrb_icar_it_2026_v1';
-export const PRELIMS_TARGET_ISO = '2027-02-01T09:00:00+05:30';
+export const PRELIMS_TARGET_ISO = '2027-02-01T00:00:00+05:30';
 
-export const STATUS_LIST = ['Not Started', 'In Progress', 'Revised', 'Mastered'];
+export const STATUS_LIST = [
+  'Not Started',
+  'Learning',
+  'Practicing',
+  'Needs Revision',
+  'Revised',
+  'Mastered',
+];
 
 export const POMODORO_PRESETS = [
   { id: 'sprint', label: '25m Sprint', mins: 25 },
@@ -16,8 +23,9 @@ export const POMODORO_PRESETS = [
 ];
 
 /* ───────── Syllabus ─────────
-   Stage 1: Prelims CBT, 4 sections, 100 Qs / 100 Marks, qualifying only.
-   Stage 2: IT Mains CBT, 10 units, 100 Qs / 300 Marks, 100% merit. */
+  Official ASRB/ICAR syllabus, Centralized Combined Examination 2026.
+  Prelims: 4 sections, 100 Qs / 100 Marks, qualifying only.
+  Mains: functional-group-specific, 100 Qs / 300 Marks, merit-based. */
 export const SYLLABUS_DATA = [
   {
     id: 'pre-1',
@@ -61,8 +69,8 @@ export const SYLLABUS_DATA = [
       { id: 'p3-3', title: 'Simple & Compound Interest, Profit & Loss, Discount' },
       { id: 'p3-4', title: 'Partnership Business, Mixture & Alligation, Time-Distance-Work' },
       { id: 'p3-5', title: 'Algebra (Basic Algebraic Identities, Elementary Surds, Linear Equation Graphs)' },
-      { id: 'p3-6', title: 'Geometry (Triangles & Centres, Congruence, Similarity, Circles, Chords & Tangents)' },
-      { id: 'p3-7', title: 'Mensuration (Quadrilaterals, Polygons, Prisms, Cones, Cylinders, Spheres, Hemispheres, Pyramids)' },
+      { id: 'p3-6', title: 'Geometry (Triangles & Centres, Congruence, Similarity, Circles, Chords, Subtended Angles & Common Tangents)' },
+      { id: 'p3-7', title: 'Mensuration (Quadrilaterals, Polygons, Prisms, Cones, Cylinders, Spheres, Hemispheres, Rectangular Parallelepipeds & Pyramids)' },
       { id: 'p3-8', title: 'Trigonometry (Ratios, Degree/Radian, Identities, Complementary Angles, Heights & Distances)' },
       { id: 'p3-9', title: 'Data Interpretation (Histogram, Frequency Polygon, Bar Diagram, Pie Chart)' },
     ],
@@ -85,7 +93,10 @@ export const SYLLABUS_DATA = [
       { id: 'p4-9', title: 'Farm Machinery, Agricultural Energy, Ergonomics, Women-Friendly Equipment & Post-Harvest Tech' },
       { id: 'p4-10', title: 'ICT in Agriculture, Agribusiness, Agricultural Price Policy & Crop Insurance' },
       { id: 'p4-11', title: 'Roles of ICAR, NAARM, SAUs, KVKs, NGOs, SHGs, Cooperatives & Indigenous Agri Knowledge' },
-      { id: 'p4-12', title: 'Agri Acts & Policy: NEP 2020 (Agri HRD), Seeds Act 1966, PPV&FR Act 2001, Biological Diversity Act 2002 (2023 Amendment)' },
+      { id: 'p4-12', title: 'Agricultural Policy & Acts: NEP 2020, Seeds Act 1966, PPV&FR Act 2001, Biological Diversity Act 2002 (2023 Amendment), Insecticides Act 1968 & Plant Quarantine Order 2003' },
+      { id: 'p4-13', title: 'Agricultural Economics & Systems: Socio-economic aspects, types of farming, factors affecting farming systems, agricultural price policy & crop insurance' },
+      { id: 'p4-14', title: 'Agricultural Authorities: National Biodiversity Authority, PPV&FR Authority & Directorate of Plant Protection, Quarantine and Storage (DPPQ&S)' },
+      { id: 'p4-15', title: 'International Agricultural Organizations: CIMMYT, IRRI, ICRISAT, IITA, CIAT, IWMI & ICARDA' },
     ],
   },
 
@@ -97,12 +108,12 @@ export const SYLLABUS_DATA = [
     shortName: 'U1. OS Concepts',
     name: 'Unit 1: Operating System Concepts',
     topics: [
-      { id: 'm1-1', title: 'OS Introduction, Functions, Services & Types (Batch, Time-Sharing, Real-Time, Distributed, Embedded)' },
+      { id: 'm1-1', title: 'OS Fundamentals, Functions, Services & Types (Batch, Time-Sharing, Real-Time, Embedded) · Distributed Operating Systems' },
       { id: 'm1-2', title: 'Process Management: Process States, PCB, CPU Scheduling Algorithms & Threads vs Processes' },
       { id: 'm1-3', title: 'Inter-Process Communication (IPC), Critical Section, Semaphores & Mutual Exclusion' },
       { id: 'm1-4', title: "Deadlocks: Necessary Conditions, Prevention, Avoidance (Banker's Algorithm), Detection & Recovery" },
-      { id: 'm1-5', title: 'Memory Management: Allocation, Paging, Segmentation, Fragmentation, Virtual Memory & Thrashing' },
-      { id: 'm1-6', title: 'File Systems: File Organization, Allocation Methods, Directory Structure & Access Methods' },
+      { id: 'm1-5', title: 'Memory Management: Swapping, Allocation, Paging, Segmentation, Fragmentation, Virtual Memory & Thrashing' },
+      { id: 'm1-6', title: 'File Systems: Files, Directories, Allocation & Access Methods, Security and Protection' },
     ],
   },
   {
@@ -127,12 +138,14 @@ export const SYLLABUS_DATA = [
     shortName: 'U3. DBMS',
     name: 'Unit 3: Database Management Systems (DBMS)',
     topics: [
-      { id: 'm3-1', title: 'DBMS Concepts, 3-Schema Architecture, Data Models & ER Modeling' },
+      { id: 'm3-1', title: 'DBMS Definition, Features, 3-Schema Architecture, Data Models & ER Modeling' },
       { id: 'm3-2', title: 'Relational Database Structure, Keys (Super, Candidate, Primary, Foreign) & Integrity Constraints' },
       { id: 'm3-3', title: 'Relational Algebra & Relational Calculus' },
       { id: 'm3-4', title: 'Normalization & Functional Dependencies (1NF, 2NF, 3NF, BCNF)' },
       { id: 'm3-5', title: 'SQL & PL/SQL: Queries, Joins (Inner/Left/Right/Full), Subqueries, Views, Procedures & Triggers' },
       { id: 'm3-6', title: 'Transactions (ACID Properties), Concurrency Control, Log-Based Recovery, Backup & Security' },
+      { id: 'm3-7', title: 'Query Processing & Optimization: Execution plans, indexing concepts and query-cost basics' },
+      { id: 'm3-8', title: 'Distributed Databases: Core concepts, architecture and design' },
     ],
   },
   {
@@ -148,6 +161,7 @@ export const SYLLABUS_DATA = [
       { id: 'm4-4', title: 'Project Scheduling & Estimation: Gantt Charts, PERT & CPM (Critical Path Method)' },
       { id: 'm4-5', title: 'Software Metrics: Lines of Code (LOC), Function Points (FP) & Cyclomatic Complexity' },
       { id: 'm4-6', title: 'Software Testing (Unit, Integration, System, Alpha/Beta, Regression) & Maintenance Types' },
+      { id: 'm4-7', title: 'Project and Team Structures, Software Quality Factors, Coding Tools & CASE Tools' },
     ],
   },
   {
@@ -157,7 +171,7 @@ export const SYLLABUS_DATA = [
     shortName: 'U5. DSA & Prog',
     name: 'Unit 5: Data Structures and Programming',
     topics: [
-      { id: 'm5-1', title: 'Basic Programming Concepts: Characters, Strings, Control Structures, Algorithms & Flowcharts' },
+      { id: 'm5-1', title: 'Programming Fundamentals: Character and String Manipulation, Control Structures, Algorithms, Flowcharts & File Management' },
       { id: 'm5-2', title: 'Linear Data Structures: Arrays, Linked Lists, Stacks, Queues (Circular/Priority) & Linear Lists' },
       { id: 'm5-3', title: 'Non-Linear Data Structures: Trees, Binary Search Trees, Heaps & Graphs (BFS/DFS)' },
       { id: 'm5-4', title: 'Algorithms: Searching, Sorting, Divide & Conquer, Greedy, Dynamic Programming & Backtracking' },
@@ -176,8 +190,9 @@ export const SYLLABUS_DATA = [
       { id: 'm6-2', title: 'HTML & HTML5: Document Structure, Semantic Elements, Forms, Multimedia & Modern Web APIs' },
       { id: 'm6-3', title: 'CSS: Syntax, Selectors, Box Model, Flexbox/Grid Layouts & Responsive Web Design' },
       { id: 'm6-4', title: 'JavaScript: Functions, DOM Manipulation, Event Handling, Async Programming & JSON/XML' },
-      { id: 'm6-5', title: 'Content Management Systems (CMS): Concepts, Architecture & Usage' },
+      { id: 'm6-5', title: 'Content Management Systems (CMS): Concepts, Architecture & WordPress, Joomla and Drupal basics' },
       { id: 'm6-6', title: 'Server-Side Web Technologies: .NET, JSP & PHP Fundamentals' },
+      { id: 'm6-7', title: 'Web Security & Performance: Core security practices, loading performance and optimization basics' },
     ],
   },
   {
@@ -192,6 +207,8 @@ export const SYLLABUS_DATA = [
       { id: 'm7-3', title: 'Mobile UI/UX Design Principles, Responsive Layouts & Navigation Patterns' },
       { id: 'm7-4', title: 'API Integration: RESTful APIs, JSON Data Exchange & Mobile Data Handling' },
       { id: 'm7-5', title: 'Mobile Application Security: Secure Storage, Authentication & Runtime Permissions' },
+      { id: 'm7-6', title: 'Application Lifecycle & Tooling: ADLC, Android Studio, Xcode, IDEs, SDKs, Java, Kotlin & Swift' },
+      { id: 'm7-7', title: 'Mobile Multimedia, Graphics, Testing, Debugging, Deployment & Distribution' },
     ],
   },
   {
@@ -202,9 +219,9 @@ export const SYLLABUS_DATA = [
     name: 'Unit 8: Linux and Windows Server Administration',
     topics: [
       { id: 'm8-1', title: 'Command-Line Interfaces: Linux Bash Commands, Windows PowerShell & Shell Scripting Basics' },
-      { id: 'm8-2', title: 'Server Configuration: Core Services (DNS, DHCP, Web, File), Networking & Permissions' },
+      { id: 'm8-2', title: 'Server Roles, Installation & Configuration: DNS, DHCP, Web/File Services, Networking & Security' },
       { id: 'm8-3', title: 'User, Group & Access Management (chmod/chown, Active Directory Fundamentals)' },
-      { id: 'm8-4', title: 'System Monitoring, Log Analysis, Backup Strategies & Disaster Recovery Procedures' },
+      { id: 'm8-4', title: 'System Logging, Monitoring, Backup, Recovery, Virtualization, Troubleshooting & Debugging' },
     ],
   },
   {
@@ -217,7 +234,8 @@ export const SYLLABUS_DATA = [
       { id: 'm9-1', title: 'Relational vs NoSQL Databases (Document, Key-Value, Column, Graph) & Architectures' },
       { id: 'm9-2', title: 'SQL for Administration: User Roles, Privileges (GRANT/REVOKE), Schema & Storage Management' },
       { id: 'm9-3', title: 'Database Performance Tuning: Indexing Strategies, Query Optimization & Execution Plans' },
-      { id: 'm9-4', title: 'Enterprise RDBMS Administration: Oracle, MySQL, Microsoft SQL Server & PostgreSQL' },
+      { id: 'm9-4', title: 'DBMS Administration: Installation, Configuration & Platforms (Oracle, MySQL, SQL Server, PostgreSQL)' },
+      { id: 'm9-5', title: 'Database Monitoring, Backup/Recovery, Troubleshooting & Operational Maintenance' },
     ],
   },
   {
@@ -227,11 +245,15 @@ export const SYLLABUS_DATA = [
     shortName: 'U10. AI Tech',
     name: 'Unit 10: Artificial Intelligence Technologies',
     topics: [
-      { id: 'm10-1', title: 'Machine Learning Fundamentals: Supervised, Unsupervised & Reinforcement Learning' },
-      { id: 'm10-2', title: 'Deep Learning & Neural Networks: Architecture, Activation Functions & Backpropagation' },
+      { id: 'm10-1', title: 'AI Concepts, Applications, Ethics & Challenges · Supervised, Unsupervised and Reinforcement Learning' },
+      { id: 'm10-2', title: 'Deep Learning: Neural Networks, CNN, RNN, LSTM, GRU, Activation Functions & Backpropagation' },
       { id: 'm10-3', title: 'Modern AI Architectures: Transformers & Attention Mechanism' },
-      { id: 'm10-4', title: 'Generative AI & Large Language Models (LLMs): Core Concepts & Applications' },
-      { id: 'm10-5', title: 'AI Frameworks & Tooling: TensorFlow and PyTorch Fundamentals' },
+      { id: 'm10-4', title: 'Generative AI: Text/Image/Video Generation, LLMs, Workflows, Agents, Applications & Limitations' },
+      { id: 'm10-5', title: 'AI Frameworks & Tools: TensorFlow, PyTorch, Keras, NumPy, Pandas, Matplotlib & scikit-learn' },
+      { id: 'm10-6', title: 'Model Evaluation: Accuracy, Precision, Recall, F1-score, ROC-AUC & Cross-validation' },
+      { id: 'm10-7', title: 'Image Processing & Detection: OpenCV, YOLO and Faster R-CNN fundamentals' },
+      { id: 'm10-8', title: 'AI Platforms & Automation: Google AI, AWS AI, Azure AI and AutoML overview' },
+      { id: 'm10-9', title: 'Machine-Learning Algorithms: Linear/Logistic Regression, Decision Trees, k-NN, SVM, Naive Bayes, k-Means, Hierarchical Clustering, Random Forest & Gradient Boosting' },
     ],
   },
 ];
@@ -303,7 +325,7 @@ export const INITIAL_SPRINT_WEEKS = [
     weekNum: 'WEEK 07',
     title: 'Full-Length Prelims (+1/−0.25) & IT Mains (+3/−1) Mocks',
     tasks: [
-      { id: 'w7-1', stage: 'prelims', text: 'Attempt 3 Full-Length Prelims CBT Mocks (100 Qs / 60m) — Aim 70+ Safe Qualifying', done: false },
+      { id: 'w7-1', stage: 'prelims', text: 'Attempt 3 full-length Prelims CBT mocks (100 questions / 60 minutes); set a personal practice target, not an assumed cutoff', done: false },
       { id: 'w7-2', stage: 'mains', text: 'Attempt 2 Full-Length IT Mains CBT Mocks (100 Qs / 120m) — Control −1 Penalty', done: false },
       { id: 'w7-3', stage: 'mains', text: 'Log all weak areas in Mock Lab and revise marked topics in Syllabus Tracker', done: false },
     ],
@@ -311,35 +333,12 @@ export const INITIAL_SPRINT_WEEKS = [
   {
     id: 'w8',
     weekNum: 'WEEK 08',
-    title: 'Final Revision Sprint & Exam Readiness (Feb 2027 CBT)',
+    title: 'Final Revision Sprint · Prelims tentatively February 2027',
     tasks: [
       { id: 'w8-1', stage: 'prelims', text: 'Rapid Revision: General Agriculture Notes, Agri Acts & Quant Shortcut Formulas', done: false },
-      { id: 'w8-2', stage: 'mains', text: 'Rapid Revision: High-Yield IT Mains Notes (SQL, OS, Networking, AI, Linux)', done: false },
-      { id: 'w8-3', stage: 'prelims', text: 'Final 2 Prelims + 2 Mains Timed Mocks & Verify Admit Card on asrb.gov.in', done: false },
+      { id: 'w8-2', stage: 'mains', text: 'Rapid revision: core IT Mains topics (SQL, OS, Networking, AI, Linux)', done: false },
+      { id: 'w8-3', stage: 'prelims', text: 'Take final timed mocks; check ASRB for the exact Prelims date, Mains schedule and admit-card updates', done: false },
     ],
   },
 ];
 
-/* ───────── Sample mocks shown on first launch (delete them from the Mock Lab anytime) ───────── */
-export const SAMPLE_MOCKS = [
-  {
-    id: 'sample-pre-1',
-    mode: 'prelims',
-    title: 'Prelims CBT Baseline #01 (Sample)',
-    date: '2026-12-20',
-    correct: 68,
-    wrong: 12,
-    timeTaken: 56,
-    notes: 'Strong in English & Quant; need faster recall on General Agriculture crop diseases.',
-  },
-  {
-    id: 'sample-mains-1',
-    mode: 'mains',
-    title: 'IT Mains Full Mock #01 (Sample)',
-    date: '2026-12-28',
-    correct: 74,
-    wrong: 11,
-    timeTaken: 108,
-    notes: 'Solid in OS, DBMS & Web Dev; review PowerShell cmdlets and Transformer attention math.',
-  },
-];

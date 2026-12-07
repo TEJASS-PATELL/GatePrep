@@ -11,6 +11,18 @@
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Geist:wght@300..700&display=swap');
 
 /* ───────── 1. Tokens ───────── */
+@property --dial-fill {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+@property --dial-color {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9ca3af;
+}
+
 :root {
   --font-display: 'Bricolage Grotesque', 'Geist', system-ui, sans-serif;
   --font-body: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -45,6 +57,12 @@
   --warm: #ff9a5c;
   --warm-soft: rgba(255, 154, 92, 0.13);
 
+  --status-learning: #72baff;
+  --status-practicing: #ffd166;
+  --status-review: #ff8291;
+  --status-revised: #4fd8c0;
+  --status-mastered: #75d99a;
+
   --glow: rgba(110, 139, 255, 0.2);
   --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --shadow-pop: 0 12px 40px -8px rgba(0, 0, 0, 0.6);
@@ -71,6 +89,12 @@
 
   --warm: #c2410c;
   --warm-soft: rgba(194, 65, 12, 0.09);
+
+  --status-learning: #1769aa;
+  --status-practicing: #875b00;
+  --status-review: #ad3444;
+  --status-revised: #087c69;
+  --status-mastered: #267341;
 
   --glow: rgba(39, 71, 240, 0.1);
   --shadow: 0 1px 2px rgba(10, 12, 24, 0.04), 0 10px 28px -14px rgba(10, 12, 24, 0.12);
@@ -955,6 +979,34 @@ output.field {
   width: 110px;
 }
 
+.unit-head__counts {
+  display: flex;
+  flex: none;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 10px;
+}
+
+.unit-head__active {
+  color: var(--status-learning);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.unit-head__review {
+  color: var(--status-review);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.unit-head__complete {
+  color: var(--mute);
+  white-space: nowrap;
+}
+
 .hot-count {
   padding: 2px 9px;
   border-radius: 99px;
@@ -1030,6 +1082,19 @@ output.field {
   font-weight: 600;
 }
 
+.topic-activity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.4;
+}
+
+.topic-activity svg {
+  flex: none;
+  color: var(--status-learning);
+}
+
 .hot-badge {
   display: inline-flex;
   align-items: center;
@@ -1043,46 +1108,168 @@ output.field {
   letter-spacing: 0.02em;
 }
 
-.status-pill {
-  min-width: 100px;
-  height: 30px;
-  padding: 0 14px;
-  border-radius: 99px;
-  border: 1px solid var(--line-strong);
-  background: transparent;
-  color: var(--mute);
-  font-size: 12.5px;
-  font-weight: 500;
+.status-dial {
+  --dial-color: var(--mute);
+  --dial-fill: 0%;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 66px;
+  flex: none;
+  color: var(--dial-color);
   cursor: pointer;
-  transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.12s;
+  transition:
+    --dial-fill 760ms cubic-bezier(0.22, 1, 0.36, 1),
+    --dial-color 320ms ease;
 }
 
-.status-pill:active {
-  transform: scale(0.96);
+.status-dial[data-status='Learning'] {
+  --dial-color: var(--status-learning);
+  --dial-fill: 100%;
 }
 
-.status-pill[data-status='In Progress'],
-.status-pill[data-status='Learning'],
-.status-pill[data-status='Studying'] {
-  color: var(--fg);
-  border-color: var(--fg);
+.status-dial[data-status='Practicing'] {
+  --dial-color: var(--status-practicing);
+  --dial-fill: 100%;
 }
 
-.status-pill[data-status='Revised'] {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-  color: var(--accent);
+.status-dial[data-status='Needs Revision'] {
+  --dial-color: var(--status-review);
+  --dial-fill: 100%;
 }
 
-.status-pill[data-status='Mastered'] {
-  background: var(--accent);
-  border-color: transparent;
-  color: var(--on-accent);
+.status-dial[data-status='Revised'] {
+  --dial-color: var(--status-revised);
+  --dial-fill: 100%;
+}
+
+.status-dial[data-status='Mastered'] {
+  --dial-color: var(--status-mastered);
+  --dial-fill: 100%;
+}
+
+.status-dial__face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: conic-gradient(
+    from -90deg,
+    var(--dial-color) 0 var(--dial-fill),
+    color-mix(in srgb, var(--line-strong) 72%, transparent) var(--dial-fill) 100%
+  );
+}
+
+.status-dial__face::before {
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  content: '';
+}
+
+.status-dial__face::after {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -90deg,
+    color-mix(in srgb, var(--fg) 42%, transparent) 0deg 1deg,
+    transparent 1deg 30deg
+  );
+  content: '';
+  mask: radial-gradient(circle, transparent 0 78%, #000 80%);
+}
+
+.status-dial__index {
+  position: relative;
+  z-index: 1;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-dial__label {
+  display: grid;
+  place-items: start center;
+  min-height: 22px;
+  max-width: 66px;
+  color: var(--dial-color);
+  font-size: 9.5px;
   font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
 }
 
-.topic-note {
-  margin-top: 12px;
+.status-dial__select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+html[data-input-mode='keyboard'] .status-dial:focus-within .status-dial__face {
+  outline: 2px solid var(--dial-color);
+  outline-offset: 3px;
+}
+
+.status-filter[aria-pressed='true'] {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.status-filter[data-status='Learning'][aria-pressed='true'] { color: var(--status-learning); }
+.status-filter[data-status='Practicing'][aria-pressed='true'] { color: var(--status-practicing); }
+.status-filter[data-status='Needs Revision'][aria-pressed='true'] { color: var(--status-review); }
+.status-filter[data-status='Revised'][aria-pressed='true'] { color: var(--status-revised); }
+.status-filter[data-status='Mastered'][aria-pressed='true'] { color: var(--status-mastered); }
+
+.tracker-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.tracker-stats > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tracker-stats > div + div {
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+
+.tracker-stats strong {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ───────── 13. PYQ & Pattern ───────── */
@@ -1504,6 +1691,19 @@ output.field {
     padding-block: 20px 96px;
   }
 
+  .tracker-stats {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .tracker-stats > div + div {
+    padding-left: 8px;
+  }
+
+  .tracker-stats strong {
+    font-size: 1.05rem;
+  }
+
   .hero-band__meta {
     max-width: none;
     text-align: left;
@@ -1533,6 +1733,28 @@ output.field {
 @media (max-width: 420px) {
   .grid--4 {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tracker-stats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .tracker-stats > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 9px 0;
+  }
+
+  .tracker-stats > div + div {
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .tracker-stats strong {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 }
 
