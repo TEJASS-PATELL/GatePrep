@@ -27,7 +27,6 @@ import {
 import {
   STATUS_LIST,
   SYLLABUS_DATA,
-  INITIAL_SPRINT_WEEKS,
   PRELIMS_TARGET_ISO,
   STORAGE_KEY,
 } from './data';
@@ -108,7 +107,6 @@ const TABS = [
   { id: 'syllabus', label: 'Syllabus', icon: 'list', key: '2' },
   { id: 'pyq', label: 'Practice & Pattern', icon: 'book', key: '3' },
   { id: 'mocks', label: 'Mock Lab', icon: 'chart', key: '4' },
-  { id: 'planner', label: '8-Week Plan', icon: 'cal', key: '5' },
 ];
 
 const FOCUS_TAGS = [
@@ -144,7 +142,7 @@ const PATTERN_ROWS = [
   ['Duration & Medium', '60 Min · Hindi/English except General English', '120 Min · medium not specified in notification'],
   ['Marking Scheme', '+1 Correct / −0.25 Wrong', '+3 Correct / −1 Wrong'],
   ['Shortlisting / Merit', 'Qualifying only · 1:15 functional-group/category-wise', 'Mains performance · no interview'],
-  ['Minimum Qualifying', 'UR 30% · EWS/OBC 25% · SC/ST/PwBD 20%', 'UR 30% · EWS/OBC 25% · SC/ST/PwBD 20% (out of 300)'],
+  ['Minimum Qualifying', 'UR 30/100 · EWS/OBC 25/100 · SC/ST/PwBD 20/100', 'UR 90/300 · EWS/OBC 75/300 · SC/ST/PwBD 60/300'],
 ];
 
 /* ───────── Editorial study-focus tags (keyed by syllabus topic ID) ───────── */
@@ -501,17 +499,44 @@ const normalizeStatuses = (statuses = {}) =>
     ])
   );
 
+const normalizeMocks = (mocks = []) =>
+  Array.isArray(mocks)
+    ? mocks
+        .filter((mock) => mock && typeof mock === 'object')
+        .filter((mock) => !String(mock.id || '').startsWith('sample-'))
+        .map((mock) => ({
+          id: String(mock.id || `mock-imported-${Date.now()}`),
+          mode: mock.mode === 'prelims' ? 'prelims' : 'mains',
+          title: String(mock.title || 'Imported mock').trim().slice(0, 120),
+          date: typeof mock.date === 'string' ? mock.date : todayISO(),
+          correct: clamp(Number(mock.correct) || 0, 0, 100),
+          wrong: clamp(Number(mock.wrong) || 0, 0, 100),
+          timeTaken: clamp(Number(mock.timeTaken) || 1, 1, mock.mode === 'prelims' ? 60 : 120),
+          notes: typeof mock.notes === 'string' ? mock.notes.slice(0, 1000) : '',
+        }))
+        .filter((mock) => mock.correct + mock.wrong <= 100)
+    : [];
+
+const normalizeStudyLogs = (logs = []) =>
+  Array.isArray(logs)
+    ? logs
+        .filter((log) => log && typeof log === 'object')
+        .map((log) => ({
+          id: String(log.id || `log-imported-${Date.now()}`),
+          date: typeof log.date === 'string' ? log.date : todayISO(),
+          timestamp: typeof log.timestamp === 'string' ? log.timestamp : '',
+          tag: FOCUS_TAGS.includes(log.tag) ? log.tag : FOCUS_TAGS[0],
+          seconds: clamp(Number(log.seconds) || 0, 0, 604800),
+          topicId: TOPIC_LOOKUP[log.topicId] ? log.topicId : null,
+        }))
+        .filter((log) => log.seconds > 0)
+    : [];
+
 const normalizeState = (raw = {}) => ({
   statuses: raw.statuses && typeof raw.statuses === 'object' ? normalizeStatuses(raw.statuses) : {},
   notes: raw.notes && typeof raw.notes === 'object' ? raw.notes : {},
-  mocks: Array.isArray(raw.mocks)
-    ? raw.mocks.filter((mock) => mock && !String(mock.id || '').startsWith('sample-'))
-    : [],
-  sprintWeeks:
-    Array.isArray(raw.sprintWeeks) && raw.sprintWeeks.length === INITIAL_SPRINT_WEEKS.length
-      ? raw.sprintWeeks
-      : INITIAL_SPRINT_WEEKS,
-  studyLogs: Array.isArray(raw.studyLogs) ? raw.studyLogs : [],
+  mocks: normalizeMocks(raw.mocks),
+  studyLogs: normalizeStudyLogs(raw.studyLogs),
   pomodoroSessions: Number(raw.pomodoroSessions) || 0,
 });
 
@@ -1368,7 +1393,7 @@ function Overview({ state, setTab, onJumpUnit, onJumpHotTopics, theme, stopwatch
       <section className="hero-band">
         <div className="hero-band__head">
           <div>
-            <p className="kicker">ASRB Centralized Combined Examination 2026 · Notice dated 11 Nov 2026</p>
+            <p className="kicker">ASRB Centralized Combined Examination 2026</p>
             <h1>Command Overview</h1>
           </div>
           <p className="muted small hero-band__meta">
@@ -1473,6 +1498,14 @@ function Overview({ state, setTab, onJumpUnit, onJumpHotTopics, theme, stopwatch
             </tbody>
           </table>
         </div>
+
+        <p className="muted small card-foot">
+          <strong>OBC planning targets:</strong> Prelims qualifying threshold is 25/100
+          net marks; IT Mains qualifying threshold is 75/300 net marks. These are qualifying
+          thresholds, not a 100% selection guarantee. Prelims marks decide the 1:15
+          shortlisting tie-break details; IT Mains marks determine final merit. Aim above
+          the minimum and verify every update on the official ASRB portal.
+        </p>
 
         <p className="muted small card-foot">
           <strong>Pay Scale:</strong> T-3 Level 5 (₹29,200–₹92,300) · T-4 Level 6
@@ -1615,11 +1648,6 @@ function Syllabus({
         <div>
           <p className="kicker">Official ASRB/ICAR CCE 2026 syllabus · Study-priority tags are editorial</p>
           <h1>Syllabus Tracker</h1>
-          <div className="row wrap-row small">
-            <span className="muted">
-              Apply by 17 Dec 2026, 11:59 PM · correction window 18–20 Dec · Prelims Feb 2027 (countdown target: 1 Feb; exact date TBA) · Mains schedule TBA
-            </span>
-          </div>
         </div>
         <div className="row">
           <span className="muted small num">{totalVisibleTopics} topics shown</span>
@@ -2425,187 +2453,6 @@ function Mocks({ state, setState, notify, theme }) {
   );
 }
 
-/* ───────── View 5: 8-Week Study Planner ───────── */
-function Planner({ state, setState, notify }) {
-  const [drafts, setDrafts] = useState({});
-  const [stageFilter, setStageFilter] = useState('all');
-
-  const patchWeek = (weekId, updater) =>
-    setState((s) => ({
-      ...s,
-      sprintWeeks: s.sprintWeeks.map((w) =>
-        w.id === weekId ? { ...w, tasks: updater(w.tasks) } : w
-      ),
-    }));
-
-  const setDraft = (weekId, key, val) =>
-    setDrafts((prev) => ({ ...prev, [weekId]: { ...prev[weekId], [key]: val } }));
-
-  const addTask = (weekId) => {
-    const cur = drafts[weekId] || {};
-    const text = (cur.text || '').trim();
-    if (!text) return;
-    const chosenStage = cur.stage || 'mains';
-    patchWeek(weekId, (tasks) => [
-      ...tasks,
-      { id: `${weekId}-${Date.now()}`, stage: chosenStage, text, done: false },
-    ]);
-    setDrafts((prev) => ({ ...prev, [weekId]: { stage: chosenStage, text: '' } }));
-    notify('Task added to roadmap.');
-  };
-
-  const deleteTask = (weekId, taskId) => {
-    const snapshot = state.sprintWeeks;
-    patchWeek(weekId, (tasks) => tasks.filter((x) => x.id !== taskId));
-    notify('Task removed.', {
-      actionLabel: 'Undo',
-      onAction: () => setState((s) => ({ ...s, sprintWeeks: snapshot })),
-    });
-  };
-
-  const overall = useMemo(() => {
-    const all = state.sprintWeeks.flatMap((w) => w.tasks);
-    const done = all.filter((t) => t.done).length;
-    return { done, total: all.length, pct: pctOf(done, all.length) };
-  }, [state.sprintWeeks]);
-
-  return (
-    <div className="stack">
-      <div className="row between wrap-row">
-        <div>
-          <p className="kicker">Dual-Track Execution Schedule</p>
-          <h1>8-Week Study Planner</h1>
-        </div>
-
-        <div className="row wrap-row">
-          {[
-            ['all', 'All Tasks'],
-            ['prelims', 'Prelims'],
-            ['mains', 'IT Mains'],
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              className="btn btn--sm"
-              aria-pressed={stageFilter === id}
-              onClick={() => setStageFilter(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Overall Roadmap Progress Banner */}
-      <div className="card roadmap-summary" data-stage="mains">
-        <div className="row between wrap-row">
-          <span className="kicker">Overall Sprint Completion</span>
-          <strong className="num small">
-            {overall.done} of {overall.total} milestones ({overall.pct}%)
-          </strong>
-        </div>
-        <ProgressBar pct={overall.pct} />
-      </div>
-
-      <div className="grid grid--2 planner-grid">
-        {state.sprintWeeks.map((week) => {
-          const visibleTasks =
-            stageFilter === 'all'
-              ? week.tasks
-              : week.tasks.filter((t) => t.stage === stageFilter);
-          const done = week.tasks.filter((t) => t.done).length;
-          const pct = pctOf(done, week.tasks.length);
-          const dr = drafts[week.id] || {};
-
-          return (
-            <section key={week.id} className="card week-card" data-stage="mains">
-              <div className="week-card__top">
-                <div className="row between">
-                  <span className="kicker num">{week.weekNum}</span>
-                  <span className="small num muted">
-                    {done}/{week.tasks.length} · <strong>{pct}%</strong>
-                  </span>
-                </div>
-                <h2>{week.title}</h2>
-                <ProgressBar pct={pct} />
-              </div>
-
-              <ul className="task-list">
-                {visibleTasks.length === 0 ? (
-                  <li className="muted small">No tasks for this stage filter.</li>
-                ) : (
-                  visibleTasks.map((t) => (
-                    <li key={t.id} className="task-item" data-done={t.done}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={t.done}
-                          onChange={() =>
-                            patchWeek(week.id, (tasks) =>
-                              tasks.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x))
-                            )
-                          }
-                        />
-                        <span className="checkbox-ui">
-                          <Icon n="check" size={11} />
-                        </span>
-                        <span className="task-item__content">
-                          <span className="task-item__text">{t.text}</span>
-                          <span className="tag" data-stage={t.stage}>
-                            {t.stage === 'prelims' ? 'Prelims' : 'IT Mains'}
-                          </span>
-                        </span>
-                      </label>
-                      <button
-                        className="btn btn--icon"
-                        aria-label="Delete task"
-                        onClick={() => deleteTask(week.id, t.id)}
-                      >
-                        <Icon n="trash" size={13} />
-                      </button>
-                    </li>
-                  ))
-                )}
-              </ul>
-
-              <div className="add-task">
-                <select
-                  className="field"
-                  aria-label="Task stage"
-                  value={dr.stage || 'mains'}
-                  onChange={(e) => setDraft(week.id, 'stage', e.target.value)}
-                >
-                  <option value="mains">Mains</option>
-                  <option value="prelims">Prelims</option>
-                </select>
-                <input
-                  className="field"
-                  placeholder="Add custom milestone..."
-                  value={dr.text || ''}
-                  onChange={(e) => setDraft(week.id, 'text', e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addTask(week.id);
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn--accent btn--icon"
-                  aria-label="Add task"
-                  onClick={() => addTask(week.id)}
-                >
-                  <Icon n="plus" size={14} />
-                </button>
-              </div>
-            </section>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 /* ───────── Root App Shell ───────── */
 export default function App() {
   const [state, setState] = useState(loadSavedState);
@@ -2644,7 +2491,7 @@ export default function App() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  // Keyboard shortcuts: 1-5 to switch views when not typing in an input
+  // Keyboard shortcuts: 1-4 to switch views when not typing in an input
   useEffect(() => {
     const onKey = (e) => {
       const tag = e.target?.tagName;
@@ -2793,7 +2640,6 @@ export default function App() {
           {tab === 'mocks' && (
             <Mocks state={state} setState={setState} notify={notify} theme={theme} />
           )}
-          {tab === 'planner' && <Planner state={state} setState={setState} notify={notify} />}
         </motion.main>
       </AnimatePresence>
 

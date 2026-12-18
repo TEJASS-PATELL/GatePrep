@@ -120,6 +120,7 @@ html {
 
 body {
   margin: 0;
+  overflow-x: hidden;
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-body);
@@ -179,6 +180,7 @@ button {
   position: relative;
   isolation: isolate;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 /* one soft ambient light at the top, nothing else */
@@ -324,7 +326,13 @@ p.kicker {
   padding-block: 14px 10px;
 }
 
+.masthead__bar > .brand {
+  flex: 1 1 320px;
+  max-width: 520px;
+}
+
 .masthead__bar > .row {
+  flex: 0 1 auto;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
@@ -1485,121 +1493,6 @@ html[data-input-mode='keyboard'] .status-dial:focus-within .status-dial__face {
   font-size: 14px;
 }
 
-/* ───────── 15. Planner ───────── */
-.roadmap-summary {
-  display: grid;
-  gap: 12px;
-}
-
-.roadmap-summary .meter {
-  height: 10px;
-}
-
-.week-card {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.week-card__top {
-  display: grid;
-  gap: 10px;
-}
-
-.task-list {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.task-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: var(--r-md);
-  transition: background 0.18s;
-}
-
-.task-item:hover {
-  background: var(--surface-2);
-}
-
-.task-item label {
-  position: relative;
-  display: flex;
-  flex: 1;
-  align-items: flex-start;
-  gap: 12px;
-  min-width: 0;
-  cursor: pointer;
-}
-
-.task-item input[type='checkbox'] {
-  position: absolute;
-  width: 0;
-  height: 0;
-  opacity: 0;
-}
-
-.checkbox-ui {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin-top: 2px;
-  border-radius: 7px;
-  border: 1.5px solid var(--line-strong);
-  color: transparent;
-  transition: background 0.18s, border-color 0.18s, color 0.18s;
-}
-
-.task-item input:checked + .checkbox-ui {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-
-.task-item input:focus-visible + .checkbox-ui {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.task-item__content {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  min-width: 0;
-}
-
-.task-item__text {
-  line-height: 1.45;
-}
-
-.task-item[data-done='true'] .task-item__text {
-  color: var(--mute);
-  text-decoration: line-through;
-  text-decoration-color: var(--faint);
-}
-
-.add-task {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr) auto;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
-
-.add-task .btn--icon {
-  width: 40px;
-  height: 40px;
-}
-
 /* ───────── 16. Toast (inverted) ───────── */
 .toast {
   position: fixed;
@@ -1681,10 +1574,27 @@ html[data-input-mode='keyboard'] .status-dial:focus-within .status-dial__face {
 
   .masthead__bar {
     align-items: flex-start;
+    gap: 8px;
+    padding-block: 10px 8px;
+  }
+
+  .masthead__bar > .brand {
+    flex-basis: 180px;
   }
 
   .masthead__bar > .row {
-    max-width: 55%;
+    max-width: 58%;
+  }
+
+  .nav-tab {
+    flex: none;
+    height: 34px;
+    padding-inline: 11px;
+  }
+
+  .nav-rail {
+    margin-inline: -16px;
+    padding-inline: 16px;
   }
 
   .page {
@@ -1719,10 +1629,6 @@ html[data-input-mode='keyboard'] .status-dial:focus-within .status-dial__face {
 
   .chart--tall {
     height: 480px;
-  }
-
-  .add-task {
-    grid-template-columns: 92px minmax(0, 1fr) auto;
   }
 
   .toast {

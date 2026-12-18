@@ -1,6 +1,6 @@
 /* ============================================================================
    ASRB ICAR CCE 2026 (T-3 & T-4): Information Technology
-   Static data used by App.jsx. Edit syllabus, roadmap or exam date here.
+   Static data used by App.jsx. Edit syllabus or exam date here.
    ============================================================================ */
 
 export const STORAGE_KEY = 'asrb_icar_it_2026_v1';
@@ -14,7 +14,6 @@ export const STATUS_LIST = [
   'Revised',
   'Mastered',
 ];
-
 export const POMODORO_PRESETS = [
   { id: 'sprint', label: '25m Sprint', mins: 25 },
   { id: 'deep', label: '50m Deep Work', mins: 50 },
@@ -257,88 +256,3 @@ export const SYLLABUS_DATA = [
     ],
   },
 ];
-
-/* ───────── 8-week roadmap (the planner expects exactly 8 weeks) ───────── */
-export const INITIAL_SPRINT_WEEKS = [
-  {
-    id: 'w1',
-    weekNum: 'WEEK 01',
-    title: 'General Agriculture Basics + OS & Networking Foundations',
-    tasks: [
-      { id: 'w1-1', stage: 'prelims', text: 'General Agriculture: Agro-Ecosystems, Soil Fertility, Crops & ICAR/KVK Roles', done: false },
-      { id: 'w1-2', stage: 'prelims', text: 'Quant & English: Number System, Percentages & Grammar Error Spotting', done: false },
-      { id: 'w1-3', stage: 'mains', text: 'Unit 1 (OS): Processes, Scheduling, IPC, Deadlocks & Memory Paging', done: false },
-    ],
-  },
-  {
-    id: 'w2',
-    weekNum: 'WEEK 02',
-    title: 'Agri Acts/Diseases + Networking & DBMS Core',
-    tasks: [
-      { id: 'w2-1', stage: 'prelims', text: 'General Agriculture: Major Crop Diseases, Animal Husbandry, Seeds/PPV&FR/BD Acts', done: false },
-      { id: 'w2-2', stage: 'mains', text: 'Unit 2 (Networking): OSI/TCP-IP, IPv4/IPv6, Protocols, Cryptography & Firewalls', done: false },
-      { id: 'w2-3', stage: 'mains', text: 'Unit 3 (DBMS): ER Model, Relational Algebra, 1NF–BCNF Normalization & SQL Joins', done: false },
-    ],
-  },
-  {
-    id: 'w3',
-    weekNum: 'WEEK 03',
-    title: 'Quant Geometry/Algebra + Software Engineering & DSA',
-    tasks: [
-      { id: 'w3-1', stage: 'prelims', text: 'Quant Aptitude: Algebra, Geometry (Triangles/Circles) & Mensuration Formulas', done: false },
-      { id: 'w3-2', stage: 'prelims', text: 'General Knowledge: Indian History, Culture, Geography & Environment Awareness', done: false },
-      { id: 'w3-3', stage: 'mains', text: 'Unit 4 (Software Engineering): SDLC, SRS, PERT/CPM, LOC/FP Metrics & Testing', done: false },
-    ],
-  },
-  {
-    id: 'w4',
-    weekNum: 'WEEK 04',
-    title: 'Prelims Trigonometry/DI + DSA & OOP Mastery',
-    tasks: [
-      { id: 'w4-1', stage: 'prelims', text: 'Quant Aptitude: Trigonometry, Heights & Distances, Bar/Pie Data Interpretation', done: false },
-      { id: 'w4-2', stage: 'prelims', text: 'General English: Reading Comprehension, Idioms & Cloze Test Drills', done: false },
-      { id: 'w4-3', stage: 'mains', text: 'Unit 5 (DSA & Programming): Trees, Heaps, Graphs, DP, C++/Java/Python & OOP', done: false },
-    ],
-  },
-  {
-    id: 'w5',
-    weekNum: 'WEEK 05',
-    title: 'Applied IT Mains: Web Dev, Mobile Dev & Prelims Speed',
-    tasks: [
-      { id: 'w5-1', stage: 'mains', text: 'Unit 6 (Web Dev): HTML5, CSS Flexbox/Grid, JS DOM/Async, CMS & .NET/JSP/PHP', done: false },
-      { id: 'w5-2', stage: 'mains', text: 'Unit 7 (Mobile Dev): Android/iOS, Flutter/React Native, REST APIs & Security', done: false },
-      { id: 'w5-3', stage: 'prelims', text: 'Timed 60-Min Prelims Sectional Drills (Quant + General Agriculture)', done: false },
-    ],
-  },
-  {
-    id: 'w6',
-    weekNum: 'WEEK 06',
-    title: 'Server Admin, DBA & AI Technologies + Current Affairs',
-    tasks: [
-      { id: 'w6-1', stage: 'mains', text: 'Unit 8 (Linux/Windows Admin): Bash/PowerShell, DNS/DHCP, chmod/AD & Backups', done: false },
-      { id: 'w6-2', stage: 'mains', text: 'Unit 9 (DBA) & Unit 10 (AI): NoSQL, Tuning, Transformers, LLMs, TensorFlow/PyTorch', done: false },
-      { id: 'w6-3', stage: 'prelims', text: 'General Knowledge: National/International Current Events & Scientific Research', done: false },
-    ],
-  },
-  {
-    id: 'w7',
-    weekNum: 'WEEK 07',
-    title: 'Full-Length Prelims (+1/−0.25) & IT Mains (+3/−1) Mocks',
-    tasks: [
-      { id: 'w7-1', stage: 'prelims', text: 'Attempt 3 full-length Prelims CBT mocks (100 questions / 60 minutes); set a personal practice target, not an assumed cutoff', done: false },
-      { id: 'w7-2', stage: 'mains', text: 'Attempt 2 Full-Length IT Mains CBT Mocks (100 Qs / 120m) — Control −1 Penalty', done: false },
-      { id: 'w7-3', stage: 'mains', text: 'Log all weak areas in Mock Lab and revise marked topics in Syllabus Tracker', done: false },
-    ],
-  },
-  {
-    id: 'w8',
-    weekNum: 'WEEK 08',
-    title: 'Final Revision Sprint · Prelims tentatively February 2027',
-    tasks: [
-      { id: 'w8-1', stage: 'prelims', text: 'Rapid Revision: General Agriculture Notes, Agri Acts & Quant Shortcut Formulas', done: false },
-      { id: 'w8-2', stage: 'mains', text: 'Rapid revision: core IT Mains topics (SQL, OS, Networking, AI, Linux)', done: false },
-      { id: 'w8-3', stage: 'prelims', text: 'Take final timed mocks; check ASRB for the exact Prelims date, Mains schedule and admit-card updates', done: false },
-    ],
-  },
-];
-
